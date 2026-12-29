@@ -1,0 +1,4 @@
+# 本机工具脚本与预览产物，不纳入版本库
+make-icon.ps1
+create-shortcut.ps1
+favicon-preview.png
