@@ -1236,6 +1236,7 @@ if (!window.THREE) {
   let waveNumber = 0, waveState = "fight", waveTimer = 0, waveActive = 0, waveTotal = 0, waveStartSpawned = 0;
   let chests = [], deathMarkers = [], worldChunks = new Map(), asteroidGroup = null;
   let hiddenPlanets = [], asteroidBelts = [];
+  const enemyViewPools = { normal: [], commander: [], dummy: [] };
 
   // L 巨型黑洞 / M 支援舰队
   const BIG_HOLE_CD = 4.0, ALLY_QUOTA = 20;
@@ -1305,6 +1306,21 @@ if (!window.THREE) {
       waveTimerEl.textContent = waveTimer.toFixed(1) + "s";
       if (waveTimer <= 0) startWave();
     }
+  }
+
+  function disposeDynamicGroup(root) {
+    if (!root) return;
+    const geometries = new Set();
+    const materials = new Set();
+    root.traverse(function (obj) {
+      if (obj.geometry) geometries.add(obj.geometry);
+      if (obj.material) {
+        if (Array.isArray(obj.material)) obj.material.forEach(function (m) { materials.add(m); });
+        else materials.add(obj.material);
+      }
+    });
+    geometries.forEach(function (g) { g.dispose(); });
+    materials.forEach(function (m) { m.dispose(); });
   }
 
   function makeChestMesh() {
@@ -1443,6 +1459,7 @@ if (!window.THREE) {
   function removeChest(index) {
     const c = chests[index];
     scene.remove(c.group);
+    disposeDynamicGroup(c.group);
     chests.splice(index, 1);
   }
 
@@ -1484,13 +1501,25 @@ if (!window.THREE) {
   }
 
   function clearChestsAndMarkers() {
-    chests.forEach(function (c) { scene.remove(c.group); });
+    chests.forEach(function (c) {
+      scene.remove(c.group);
+      disposeDynamicGroup(c.group);
+    });
     chests = [];
-    deathMarkers.forEach(function (m) { scene.remove(m.group); });
+    deathMarkers.forEach(function (m) {
+      scene.remove(m.group);
+      disposeDynamicGroup(m.group);
+    });
     deathMarkers = [];
-    hiddenPlanets.forEach(function (p) { scene.remove(p.group); });
+    hiddenPlanets.forEach(function (p) {
+      scene.remove(p.group);
+      disposeDynamicGroup(p.group);
+    });
     hiddenPlanets = [];
-    asteroidBelts.forEach(function (g) { scene.remove(g); });
+    asteroidBelts.forEach(function (g) {
+      scene.remove(g);
+      disposeDynamicGroup(g);
+    });
     asteroidBelts = [];
   }
 
@@ -1540,13 +1569,17 @@ if (!window.THREE) {
       const centerZ = cz * CHUNK_SIZE + CHUNK_SIZE / 2;
       if (Math.hypot(centerX - player.pos.x, centerZ - player.pos.z) > ACTIVE_RADIUS + CHUNK_SIZE * 1.5) {
         scene.remove(group);
+        disposeDynamicGroup(group);
         worldChunks.delete(key);
       }
     });
   }
 
   function clearWorldChunks() {
-    worldChunks.forEach(function (group) { scene.remove(group); });
+    worldChunks.forEach(function (group) {
+      scene.remove(group);
+      disposeDynamicGroup(group);
+    });
     worldChunks.clear();
   }
 
@@ -1584,12 +1617,7 @@ if (!window.THREE) {
   }
 
   function clearAllEnemies() {
-    enemies.forEach(function (e) {
-      scene.remove(e.group);
-      scene.remove(e.bar.sp);
-      e.bar.sp.material.map.dispose();
-      e.bar.sp.material.dispose();
-    });
+    enemies.forEach(releaseEnemyView);
     enemies = [];
   }
 
@@ -1909,6 +1937,7 @@ if (!window.THREE) {
   function collectSupplyStar() {
     const pos = supplyStar.group.position.clone();
     scene.remove(supplyStar.group);
+    disposeDynamicGroup(supplyStar.group);
     supplyStar = null;
     starTimer = 26 + Math.random() * 22;
 
@@ -1922,17 +1951,52 @@ if (!window.THREE) {
     updateHUD();
   }
 
+  const ENEMY_VIEW_CONFIG = {
+    normal: { scale: 1.25, color: 0xd04038, glow: 0xff8a3c, barWidth: 1.8 },
+    commander: { scale: 2.3, color: 0x8a1f3d, glow: 0xff3d8a, barWidth: 3.4 },
+    dummy: { scale: 1.25, color: 0x3f9fd8, glow: 0x7fe6ff, barWidth: 1.8 }
+  };
+
+  function createEnemyView(kind) {
+    const cfg = ENEMY_VIEW_CONFIG[kind];
+    const group = buildFighter(cfg.scale, cfg.color, cfg.glow);
+    const bar = makeHPBar(cfg.barWidth);
+    group.visible = false;
+    bar.sp.visible = false;
+    return { group: group, bar: bar };
+  }
+
+  function acquireEnemyView(kind) {
+    const view = enemyViewPools[kind].pop() || createEnemyView(kind);
+    view.group.visible = true;
+    view.bar.sp.visible = true;
+    scene.add(view.group);
+    scene.add(view.bar.sp);
+    return view;
+  }
+
+  function releaseEnemyView(e) {
+    if (!e || e.viewReleased) return;
+    e.viewReleased = true;
+    scene.remove(e.group);
+    scene.remove(e.bar.sp);
+    e.group.visible = false;
+    e.bar.sp.visible = false;
+    enemyViewPools[e.kind].push({ group: e.group, bar: e.bar });
+  }
+
   function spawnEnemy(isCommander, isDummy) {
     const commander = !!isCommander;
     const dummy = !!isDummy;
-    // 普通敌机和玩家战机一样大；指挥官是大型 Boss
-    const scale = commander ? 2.3 : 1.25;
+    const kind = commander ? "commander" : (dummy ? "dummy" : "normal");
+    const cfg = ENEMY_VIEW_CONFIG[kind];
+    const scale = cfg.scale;
     const hp = dummy
       ? 200
       : (commander ? 600 : Math.round(130 + Math.random() * 130 + Math.min(220, kills * 0.12)));
-    const color = dummy ? 0x3f9fd8 : (commander ? 0x8a1f3d : 0xd04038);
-    const glow = dummy ? 0x7fe6ff : (commander ? 0xff3d8a : 0xff8a3c);
-    const group = buildFighter(scale, color, glow);
+    const view = acquireEnemyView(kind);
+    const group = view.group;
+    const bar = view.bar;
 
     // 优先刷在玩家前方的扇形区域，方便第一时间看到敌人
     const fwd = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
@@ -1945,14 +2009,14 @@ if (!window.THREE) {
     const pos = player.pos.clone().addScaledVector(dir, spawnDist);
     pos.y = Math.max(-90, Math.min(90, pos.y));
     group.position.copy(pos);
-    scene.add(group);
+    group.rotation.set(0, 0, 0);
+    group.scale.setScalar(scale);
+    if (group.userData.flame) group.userData.flame.scale.set(1, 1, 1);
 
-    const barW = commander ? 3.4 : 1.8;
-    const bar = makeHPBar(barW);
     bar.draw(1, hp + "", dummy ? "#6ad0ff" : (commander ? "#ff3d6e" : "#ff6a5a"));
-    scene.add(bar.sp);
 
     const e = {
+      kind: kind,
       group: group, bar: bar, hp: hp, maxHp: hp,
       scale: scale, commander: commander, dummy: dummy,
       vel: new THREE.Vector3(),
@@ -1960,7 +2024,7 @@ if (!window.THREE) {
       strafeT: 2 + Math.random()*2,
       fireT: 1 + Math.random()*1.5,
       burst: 0, burstT: 0, ramCd: 0,
-      lastBarHp: -1
+      lastBarHp: -1, viewReleased: false
     };
     enemies.push(e);
     if (commander) {
@@ -2027,12 +2091,10 @@ if (!window.THREE) {
       if (deathMarkers.length > 40) {
         const old = deathMarkers.shift();
         scene.remove(old.group);
+        disposeDynamicGroup(old.group);
       }
     }
-    scene.remove(e.group);
-    scene.remove(e.bar.sp);
-    e.bar.sp.material.map.dispose();
-    e.bar.sp.material.dispose();
+    releaseEnemyView(e);
     if (e.dummy) {
       // 训练场假人不计战绩
     } else {
@@ -2232,6 +2294,7 @@ if (!window.THREE) {
       if (player.pos.distanceTo(p.group.position) < 120) {
         banner("隐藏星球补给区：小行星带里有宝箱！", 2400);
         scene.remove(p.group);
+        disposeDynamicGroup(p.group);
         hiddenPlanets.splice(i, 1);
       }
     }
@@ -2348,12 +2411,16 @@ if (!window.THREE) {
     }
 
     // ---- 敌机 AI ----
+    const aiToP = new THREE.Vector3();
+    const aiDirP = new THREE.Vector3();
+    const aiRight = new THREE.Vector3();
+    const aiDesired = new THREE.Vector3();
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
       const g = e.group;
-      const toP = new THREE.Vector3().subVectors(player.pos, g.position);
+      const toP = aiToP.subVectors(player.pos, g.position);
       const dist = toP.length();
-      const dirP = toP.clone().normalize();
+      const dirP = aiDirP.copy(toP).normalize();
 
       if (e.ramCd > 0) e.ramCd -= dt;
       e.strafeT -= dt;
@@ -2362,8 +2429,8 @@ if (!window.THREE) {
         e.strafeDir *= -1;
       }
 
-      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(g.quaternion);
-      const desired = new THREE.Vector3();
+      const right = aiRight.set(1, 0, 0).applyQuaternion(g.quaternion);
+      const desired = aiDesired.set(0, 0, 0);
       if (dist > 170) desired.add(dirP);
       else if (dist < 75) desired.addScaledVector(dirP, -1);
       else {
@@ -2492,7 +2559,11 @@ if (!window.THREE) {
     pBullets = []; eBullets = [];
     clearAllies();
 
-    if (supplyStar) { scene.remove(supplyStar.group); supplyStar = null; }
+    if (supplyStar) {
+      scene.remove(supplyStar.group);
+      disposeDynamicGroup(supplyStar.group);
+      supplyStar = null;
+    }
     starTimer = 14; supplyPanelT = 0;
     clearChestsAndMarkers();
     clearWorldChunks();
