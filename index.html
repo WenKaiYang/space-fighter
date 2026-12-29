@@ -1246,6 +1246,7 @@ if (!window.THREE) {
   let shield = 0, rare = 0, powered = false;
   // B 训练场 / Z 视角
   let training = false, dummyT = 0;
+  let parkedEnemies = [];
   let dashOpen = false;
   // 隐藏闪光补给星
   let supplyStar = null, starTimer = 14, supplyPanelT = 0;
@@ -1890,20 +1891,37 @@ if (!window.THREE) {
   function toggleTraining() {
     if (state !== STATE.PLAY) return;
     training = !training;
-    clearAllEnemies();
     eBullets.forEach(function (b) { scene.remove(b.group); });
     eBullets = [];
     bossWrap.classList.remove("show");
     if (training) {
-      commander = null;
+      // 原战场敌机冻结暂存，不能按击杀回收，否则波次剩余数会对不上。
+      parkedEnemies = enemies.filter(function (e) { return !e.dummy; });
+      enemies.filter(function (e) { return e.dummy; }).forEach(releaseEnemyView);
+      enemies = [];
+      parkedEnemies.forEach(function (e) {
+        e.group.visible = false;
+        e.bar.sp.visible = false;
+      });
+
       modeTag.classList.add("show");
       wavePanel.classList.remove("show");
       banner("训练场：它们不会开火，随便打！按 B 返回", 2600);
       dummyT = 0;
       for (let i = 0; i < 5; i++) spawnEnemy(false, true);
     } else {
+      // 训练场假人回收，原战场敌机原样恢复。
+      enemies.forEach(releaseEnemyView);
+      enemies = parkedEnemies;
+      parkedEnemies = [];
+      enemies.forEach(function (e) {
+        e.group.visible = true;
+        e.bar.sp.visible = true;
+      });
+
       modeTag.classList.remove("show");
       wavePanel.classList.add("show");
+      if (commander && commander.hp > 0) bossWrap.classList.add("show");
       banner("返回战场", 1600);
       spawnT = 0.8;
     }
@@ -2552,8 +2570,10 @@ if (!window.THREE) {
   }
 
   function restartGame() {
-    // 清空战斗对象
+    // 清空战斗对象（包括训练场暂存的原战场敌机）
     clearAllEnemies();
+    parkedEnemies.forEach(releaseEnemyView);
+    parkedEnemies = [];
     pBullets.forEach(function (b) { scene.remove(b.group); });
     eBullets.forEach(function (b) { scene.remove(b.group); });
     pBullets = []; eBullets = [];
