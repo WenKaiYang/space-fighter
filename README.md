@@ -6,6 +6,16 @@
 
 https://wenkaiyang.github.io/space-fighter/
 
+## 历史版本
+
+- 版本列表：<https://wenkaiyang.github.io/space-fighter/versions.html>
+- 默认打开最新版；也可以通过 URL 参数切换：
+  - `?v=v1`：打开第 1 个归档版本（`?v=1` 也可以）
+  - `?version=提交SHA`：按完整或短提交号打开对应版本
+  - `?v=latest`：明确打开最新版
+
+推送到 `main` 后，GitHub Actions 会把当前游戏入口归档到 `versions/`，并更新 `versions.json`。
+
 ## 本地运行
 
 直接用浏览器打开 `index.html` 即可（或起一个静态服务器）：

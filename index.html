@@ -6,10 +6,63 @@
 <title>宇宙战斗机大战</title>
 <link rel="icon" type="image/x-icon" href="favicon.ico">
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@400;700;900&display=swap">
+<script>
+  // GitHub Pages 历史版本切换：?v=v1、?version=提交号；不带参数始终打开最新版。
+  (function () {
+    try {
+      var params = new URLSearchParams(location.search);
+      var requested = params.get("v") || params.get("version") || params.get("release");
+      var path = location.pathname;
+      var insideArchive = /\/versions\/[^/]+\//.test(path);
+      if (!requested || insideArchive) return;
+
+      if (/^(latest|newest|current|main)$/i.test(requested)) {
+        ["v", "version", "release"].forEach(function (key) { params.delete(key); });
+        var query = params.toString();
+        history.replaceState(null, "", path + (query ? "?" + query : "") + location.hash);
+        return;
+      }
+
+      document.documentElement.classList.add("version-resolving");
+      var basePath = path.replace(/\/(index\.html)?$/, "/");
+      fetch(basePath + "versions.json", { cache: "no-store" })
+        .then(function (res) {
+          if (!res.ok) throw new Error("versions manifest missing");
+          return res.json();
+        })
+        .then(function (manifest) {
+          var key = String(requested).trim().toLowerCase().replace(/^v(?=\d+$)/, "");
+          var versions = manifest.versions || [];
+          var found = null;
+          for (var i = 0; i < versions.length; i++) {
+            var item = versions[i];
+            var id = String(item.id || "").toLowerCase();
+            var numeric = String(item.version || "").toLowerCase();
+            var sha = String(item.sha || "").toLowerCase();
+            var shortSha = String(item.shortSha || "").toLowerCase();
+            if (key === id || key === numeric || key === sha ||
+                (key.length >= 4 && (sha.indexOf(key) === 0 || shortSha.indexOf(key) === 0))) {
+              found = item;
+              break;
+            }
+          }
+          if (!found) throw new Error("version not found: " + requested);
+          location.replace(basePath + found.url);
+        })
+        .catch(function (err) {
+          document.documentElement.classList.remove("version-resolving");
+          console.warn("版本切换失败，继续打开最新版：", err && err.message ? err.message : err);
+        });
+    } catch (e) {
+      document.documentElement.classList.remove("version-resolving");
+    }
+  })();
+</script>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; user-select:none; }
   html,body { width:100%; height:100%; overflow:hidden; background:#000;
     font-family:"Noto Sans SC","Microsoft YaHei",system-ui,sans-serif; color:#fff; }
+  html.version-resolving body { visibility:hidden; }
   #app { position:fixed; inset:0; }
   canvas { display:block; }
 
