@@ -1,0 +1,86 @@
+{
+  "latest": "v8",
+  "versions": [
+    {
+      "id": "v8",
+      "version": 8,
+      "sha": "fdb682ef132033fbe49e03255fecfee9365d898e",
+      "shortSha": "fdb682e",
+      "date": "2026-12-29T22:17:52+08:00",
+      "message": "支持历史版本链接切换与自动归档",
+      "entryPath": "index.html",
+      "url": "versions/v8/index.html"
+    },
+    {
+      "id": "v7",
+      "version": 7,
+      "sha": "a992959747efa2c2d3e12bd20bd7247b1bfa3b7c",
+      "shortSha": "a992959",
+      "date": "2026-12-29T22:08:35+08:00",
+      "message": "补充游戏战斗与事件音效",
+      "entryPath": "index.html",
+      "url": "versions/v7/index.html"
+    },
+    {
+      "id": "v6",
+      "version": 6,
+      "sha": "45e292e32982f2c3a051762576bf195e8d93d52c",
+      "shortSha": "45e292e",
+      "date": "2026-12-29T22:03:00+08:00",
+      "message": "增加敌机类型与波次难度成长",
+      "entryPath": "index.html",
+      "url": "versions/v6/index.html"
+    },
+    {
+      "id": "v5",
+      "version": 5,
+      "sha": "7db1ed6313a2086b1f5eef9073bd89d789743cfd",
+      "shortSha": "7db1ed6",
+      "date": "2026-12-29T21:56:39+08:00",
+      "message": "添加站点 favicon 图标",
+      "entryPath": "index.html",
+      "url": "versions/v5/index.html"
+    },
+    {
+      "id": "v4",
+      "version": 4,
+      "sha": "35f0c942304b7dae922dc35853740c22e1bd37c3",
+      "shortSha": "35f0c94",
+      "date": "2026-12-29T21:56:22+08:00",
+      "message": "压缩开场动画并增加跳过功能",
+      "entryPath": "index.html",
+      "url": "versions/v4/index.html"
+    },
+    {
+      "id": "v3",
+      "version": 3,
+      "sha": "844215e75b25952a74079a572173010d753a7a65",
+      "shortSha": "844215e",
+      "date": "2026-12-29T21:23:53+08:00",
+      "message": "修复训练场切换导致的波次计数异常",
+      "entryPath": "index.html",
+      "url": "versions/v3/index.html"
+    },
+    {
+      "id": "v2",
+      "version": 2,
+      "sha": "9df0ceceeb0f249fc2c9bf42e906016df54fdf0b",
+      "shortSha": "9df0cec",
+      "date": "2026-12-29T21:04:40+08:00",
+      "message": "新增敌机对象池与资源释放，改为 index.html 以支持 GitHub Pages",
+      "entryPath": "index.html",
+      "url": "versions/v2/index.html"
+    },
+    {
+      "id": "v1",
+      "version": 1,
+      "sha": "26aae310dbcb256785e68a6d9e22f4beb10701df",
+      "shortSha": "26aae31",
+      "date": "2026-12-29T20:47:51+08:00",
+      "message": "初始化宇宙战斗机大战项目",
+      "entryPath": "space-fighter.html",
+      "url": "versions/v1/index.html"
+    }
+  ],
+  "updatedAt": "2026-12-29T22:17:52+08:00"
+}

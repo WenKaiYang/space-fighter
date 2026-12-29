@@ -1,0 +1,2652 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>宇宙战斗机大战</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@400;700;900&display=swap">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; user-select:none; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#000;
+    font-family:"Noto Sans SC","Microsoft YaHei",system-ui,sans-serif; color:#fff; }
+  #app { position:fixed; inset:0; }
+  canvas { display:block; }
+
+  /* ---------- 加载页 ---------- */
+  #loading { position:fixed; inset:0; z-index:50; background:#05070f;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:26px; }
+  #loading .title { font-size:42px; font-weight:900; letter-spacing:8px;
+    background:linear-gradient(90deg,#7db4ff,#c9a6ff,#7db4ff); -webkit-background-clip:text;
+    background-clip:text; color:transparent; text-shadow:0 0 40px rgba(120,150,255,.35); }
+  #loading .barBox { width:320px; height:10px; border:1px solid rgba(140,170,255,.5);
+    border-radius:6px; overflow:hidden; background:rgba(20,30,60,.6); }
+  #loading .bar { height:100%; width:0%; border-radius:6px;
+    background:linear-gradient(90deg,#4f8cff,#a06bff); animation:load 1s linear forwards; }
+  #loading .tip { font-size:14px; color:#8fa3cc; letter-spacing:3px; }
+  @keyframes load { to { width:100%; } }
+
+  /* ---------- 字幕 ---------- */
+  #subtitle { position:fixed; left:50%; bottom:9%; transform:translateX(-50%);
+    z-index:20; max-width:80%; text-align:center; font-size:26px; font-weight:700;
+    line-height:1.6; letter-spacing:2px; padding:14px 34px; border-radius:12px;
+    background:rgba(8,14,30,.62); border:1px solid rgba(130,160,255,.28);
+    text-shadow:0 2px 8px #000; opacity:0; transition:opacity .35s; pointer-events:none; }
+  #subtitle.show { opacity:1; }
+
+  /* ---------- HUD ---------- */
+  #hud { position:fixed; inset:0; z-index:10; pointer-events:none; display:none; }
+  #hud.show { display:block; }
+
+  .panel { background:rgba(8,14,30,.55); border:1px solid rgba(130,160,255,.25);
+    border-radius:10px; padding:10px 16px; backdrop-filter:blur(3px); }
+
+  #hpPanel { position:absolute; left:22px; top:20px; width:280px; }
+  #hpPanel .label { font-size:14px; font-weight:700; color:#9fc0ff; margin-bottom:6px;
+    display:flex; justify-content:space-between; }
+  #hpBar { height:14px; border-radius:7px; background:rgba(255,255,255,.12); overflow:hidden; }
+  #hpFill { height:100%; width:100%; border-radius:7px;
+    background:linear-gradient(90deg,#39e07a,#b6ff5c); transition:width .15s; }
+  #hpFill.low { background:linear-gradient(90deg,#ff4d4d,#ff9a3d); }
+
+  #scorePanel { position:absolute; right:22px; top:20px; text-align:right;
+    font-size:16px; font-weight:700; color:#dce8ff; line-height:1.7; }
+  #scorePanel .num { color:#ffd76a; font-size:22px; }
+
+  #bossWrap { position:absolute; top:22px; left:50%; transform:translateX(-50%);
+    width:440px; max-width:60vw; display:none; text-align:center; }
+  #bossWrap.show { display:block; }
+  #bossName { font-size:16px; font-weight:900; color:#ff7a8a; letter-spacing:3px;
+    margin-bottom:6px; text-shadow:0 0 12px rgba(255,60,80,.7); }
+  #bossBar { height:16px; border-radius:8px; background:rgba(40,8,14,.7);
+    border:1px solid rgba(255,90,110,.5); overflow:hidden; }
+  #bossFill { height:100%; width:100%;
+    background:linear-gradient(90deg,#b3122f,#ff4d5e,#ff8a5c); transition:width .15s; }
+
+  #crosshair { position:absolute; left:50%; top:50%; width:42px; height:42px;
+    transform:translate(-50%,-50%); }
+  #crosshair::before, #crosshair::after { content:""; position:absolute; background:rgba(180,220,255,.9);
+    box-shadow:0 0 6px rgba(120,170,255,.9); }
+  #crosshair::before { left:50%; top:0; width:2px; height:100%; transform:translateX(-50%);
+    clip-path:polygon(0 0,100% 0,100% 32%,0 32%,0 68%,100% 68%,100% 100%,0 100%); }
+  #crosshair::after { top:50%; left:0; height:2px; width:100%; transform:translateY(-50%);
+    clip-path:polygon(0 0,32% 0,32% 100%,0 100%,68% 0,100% 0,100% 100%,68% 100%); }
+  #crosshair .dot { position:absolute; left:50%; top:50%; width:4px; height:4px; border-radius:50%;
+    background:#c9a6ff; transform:translate(-50%,-50%); box-shadow:0 0 8px #a06bff; }
+  #hitmarker { position:absolute; left:50%; top:50%; width:30px; height:30px;
+    transform:translate(-50%,-50%) rotate(45deg); opacity:0; }
+  #hitmarker.show { opacity:1; animation:hit .22s ease-out; }
+  #hitmarker::before, #hitmarker::after { content:""; position:absolute; background:#fff; }
+  #hitmarker::before { left:50%; top:0; width:2px; height:100%; transform:translateX(-50%); }
+  #hitmarker::after { top:50%; left:0; height:2px; width:100%; transform:translateY(-50%); }
+  @keyframes hit { 0%{ transform:translate(-50%,-50%) rotate(45deg) scale(1.5);} 100%{ transform:translate(-50%,-50%) rotate(45deg) scale(.8);} }
+
+  #hint { position:absolute; left:50%; bottom:18px; transform:translateX(-50%);
+    font-size:13px; color:rgba(200,215,255,.75); background:rgba(8,14,30,.45);
+    padding:7px 18px; border-radius:20px; white-space:nowrap; }
+  #lockHint { position:absolute; left:50%; top:62%; transform:translateX(-50%);
+    font-size:17px; font-weight:700; color:#ffe9a8; background:rgba(20,16,6,.65);
+    border:1px solid rgba(255,220,130,.4); padding:12px 26px; border-radius:10px;
+    display:none; text-align:center; line-height:1.7; }
+  #lockHint.show { display:block; }
+
+  #banner { position:absolute; left:50%; top:30%; transform:translate(-50%,-50%);
+    font-size:38px; font-weight:900; letter-spacing:6px; color:#ff6b7a;
+    text-shadow:0 0 30px rgba(255,40,70,.8),0 4px 10px #000; opacity:0; transition:opacity .4s;
+    white-space:nowrap; }
+  #banner.show { opacity:1; }
+
+  #damage { position:fixed; inset:0; z-index:11; pointer-events:none; opacity:0;
+    background:radial-gradient(ellipse at center, rgba(255,0,0,0) 45%, rgba(255,30,30,.55) 100%); }
+
+  #shieldWrap { position:absolute; left:22px; top:88px; width:280px; display:none; }
+  #shieldWrap.show { display:block; }
+  #shieldWrap .label { font-size:14px; font-weight:700; color:#8fe3ff; margin-bottom:6px;
+    display:flex; justify-content:space-between; }
+  #shieldBar { height:12px; border-radius:6px; background:rgba(255,255,255,.12); overflow:hidden; }
+  #shieldFill { height:100%; width:0%; border-radius:6px;
+    background:linear-gradient(90deg,#37b6ff,#8ff0ff); box-shadow:0 0 12px rgba(90,200,255,.8); }
+
+  #rareText { color:#7dffd0; }
+
+  #modeTag { position:absolute; top:74px; left:50%; transform:translateX(-50%);
+    display:none; font-size:15px; font-weight:700; letter-spacing:2px; color:#9fe8ff;
+    background:rgba(10,40,60,.6); border:1px solid rgba(110,210,255,.5);
+    padding:7px 22px; border-radius:20px; white-space:nowrap; }
+  #modeTag.show { display:block; }
+
+  #abilityTimer { position:absolute; top:112px; left:50%; transform:translateX(-50%);
+    display:none; font-size:19px; font-weight:900; letter-spacing:1px; color:#8ff0ff;
+    text-shadow:0 0 18px rgba(80,210,255,.9),0 2px 6px #000; white-space:nowrap;
+    background:rgba(6,18,34,.42); padding:7px 18px; border-radius:18px; }
+  #abilityTimer.show { display:block; }
+
+  #wavePanel { position:absolute; left:50%; top:154px; transform:translateX(-50%);
+    display:none; min-width:330px; text-align:center; padding:10px 22px; border-radius:16px;
+    background:rgba(12,18,38,.62); border:1px solid rgba(130,170,255,.35);
+    box-shadow:0 0 28px rgba(80,140,255,.18); }
+  #wavePanel.show { display:block; }
+  #waveTitle { font-size:17px; font-weight:900; letter-spacing:2px; color:#dce8ff; }
+  #waveTimer { margin-top:4px; font-size:24px; font-weight:900; color:#7dffd0;
+    text-shadow:0 0 16px rgba(90,255,190,.65); }
+  #waveHint { margin-top:3px; font-size:12px; color:#9fb4d8; }
+
+  #supplyPanel { position:absolute; left:50%; top:38%; transform:translate(-50%,-50%) scale(.9);
+    display:none; text-align:center; padding:26px 46px; border-radius:18px;
+    background:rgba(30,24,6,.78); border:2px solid rgba(255,220,120,.75);
+    box-shadow:0 0 60px rgba(255,200,80,.45); opacity:0; transition:all .35s; }
+  #supplyPanel.show { display:block; opacity:1; transform:translate(-50%,-50%) scale(1); }
+  #supplyPanel .sp-title { font-size:34px; font-weight:900; letter-spacing:5px; color:#ffe27a;
+    text-shadow:0 0 24px rgba(255,200,80,.9); margin-bottom:14px; }
+  #supplyPanel .sp-items { font-size:20px; line-height:2; color:#fff4cf; font-weight:700; }
+
+  /* ---------- 时间卡 ---------- */
+  #timeCard { position:fixed; inset:0; z-index:30; background:#000; display:none;
+    flex-direction:column; align-items:center; justify-content:center; gap:30px; text-align:center; }
+  #timeCard.show { display:flex; }
+  #timeCard .l1 { font-size:52px; font-weight:900; letter-spacing:10px; color:#e8eeff;
+    opacity:0; animation:fadeUp 1.6s ease forwards; }
+  #timeCard .l2 { font-size:26px; letter-spacing:6px; color:#9fb4e8; opacity:0;
+    animation:fadeUp 1.6s ease 2s forwards; }
+  @keyframes fadeUp { from{opacity:0; transform:translateY(24px);} to{opacity:1; transform:none;} }
+
+  /* ---------- 结算 ---------- */
+  #endScreen { position:fixed; inset:0; z-index:40; display:none; flex-direction:column;
+    align-items:center; justify-content:center; gap:24px;
+    background:rgba(4,6,14,.78); backdrop-filter:blur(4px); text-align:center; }
+  #endScreen.show { display:flex; }
+  #endTitle { font-size:56px; font-weight:900; letter-spacing:10px; }
+  #endTitle.lose { color:#ff5a6a; text-shadow:0 0 40px rgba(255,60,80,.6); }
+  #endTitle.win { color:#7dffb0; text-shadow:0 0 40px rgba(60,255,150,.55); }
+  #endStats { font-size:20px; color:#cdd9f5; line-height:2; }
+  #restartBtn { pointer-events:auto; cursor:pointer; margin-top:10px; font-size:20px; font-weight:900;
+    letter-spacing:4px; color:#06101f; padding:14px 46px; border:none; border-radius:30px;
+    background:linear-gradient(90deg,#7db4ff,#b69bff); box-shadow:0 6px 26px rgba(120,140,255,.45);
+    font-family:inherit; transition:transform .15s; }
+  #restartBtn:hover { transform:scale(1.06); }
+
+  #fade { position:fixed; inset:0; z-index:35; background:#000; opacity:0; pointer-events:none; }
+
+  #err { position:fixed; inset:0; z-index:99; display:none; align-items:center; justify-content:center;
+    background:#111; color:#ffb0b0; font-size:18px; padding:40px; text-align:center; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="loading">
+  <div class="title">宇宙战斗机大战</div>
+  <div class="barBox"><div class="bar"></div></div>
+  <div class="tip">正在加载战场……</div>
+</div>
+
+<div id="subtitle"></div>
+
+<div id="hud">
+  <div id="hpPanel" class="panel">
+    <div class="label"><span>战机耐久</span><span id="hpText">100 / 100</span></div>
+    <div id="hpBar"><div id="hpFill"></div></div>
+  </div>
+  <div id="shieldWrap">
+    <div class="label"><span>能量护盾</span><span id="shieldText">0</span></div>
+    <div id="shieldBar"><div id="shieldFill"></div></div>
+  </div>
+  <div id="bossWrap">
+    <div id="bossName">敌方指挥官　600 / 600</div>
+    <div id="bossBar"><div id="bossFill"></div></div>
+  </div>
+  <div id="modeTag">训练场 · 敌机不会开火 · 再按 B 返回战场</div>
+  <div id="abilityTimer"></div>
+  <div id="wavePanel">
+    <div id="waveTitle">第 1 波</div>
+    <div id="waveTimer">60.0s</div>
+    <div id="waveHint">间隔期可飞远搜索死亡区宝箱</div>
+  </div>
+  <div id="scorePanel" class="panel">
+    <div>击落敌机 <span class="num" id="killText">0</span> / 1666</div>
+    <div>得分 <span class="num" id="scoreText">0</span></div>
+    <div>稀有物资 <span class="num" id="rareText">0</span></div>
+  </div>
+  <div id="crosshair"><div class="dot"></div></div>
+  <div id="hitmarker"></div>
+  <div id="banner"></div>
+  <div id="supplyPanel">
+    <div class="sp-title">发现隐藏补给区！</div>
+    <div class="sp-items">🛡 能量护盾 +150<br>🔫 三连黑洞炮<br>💎 稀有水晶 ×99</div>
+  </div>
+  <div id="lockHint">点一下画面锁定鼠标，滑动即可转向<br>（鼠标失灵时：按住左键拖动，或用方向键）</div>
+  <div id="hint">Z 方向仪表 · W/S 前后 · A/D 左右 · 空格上升 · K 下降 · 方向键/鼠标转向 · V/U 黑洞弹 · L 巨型黑洞 · M 呼叫支援 · B 训练场</div>
+</div>
+
+<div id="damage"></div>
+
+<div id="timeCard">
+  <div class="l1">10 亿年以后</div>
+  <div class="l2">你到达了最终战场</div>
+</div>
+
+<div id="endScreen">
+  <div id="endTitle" class="lose">战机被击落</div>
+  <div id="endStats"></div>
+  <button id="restartBtn">再来一局</button>
+</div>
+
+<div id="fade"></div>
+<div id="err">3D 引擎加载失败，请检查网络后刷新页面。</div>
+
+<script src="https://fastly.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script>
+if (!window.THREE) {
+  document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');
+}
+</script>
+<script>
+(function () {
+  "use strict";
+  if (!window.THREE) { document.getElementById("err").style.display = "flex"; return; }
+
+  // ============================================================
+  // 基础场景
+  // ============================================================
+  const app = document.getElementById("app");
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  app.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const bgColor = new THREE.Color(0x2a3550);
+  scene.background = bgColor;
+  scene.fog = new THREE.Fog(0x2a3550, 120, 1500);
+
+  const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 5000);
+  camera.rotation.order = "YXZ";
+  scene.add(camera);
+
+  const hemi = new THREE.HemisphereLight(0xbfd0ff, 0x2a3020, 0.85);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xfff2d8, 1.15);
+  sun.position.set(120, 180, 60);
+  scene.add(sun);
+
+  window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // ============================================================
+  // 音效（代码合成，无外部文件）
+  // ============================================================
+  let actx = null;
+  function ensureAudio() {
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === "suspended") actx.resume();
+    } catch (e) {}
+  }
+  function sfxShoot() {
+    if (!actx) return;
+    try {
+      const t = actx.currentTime;
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(520, t);
+      o.frequency.exponentialRampToValueAtTime(110, t + 0.13);
+      g.gain.setValueAtTime(0.045, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      o.connect(g); g.connect(actx.destination);
+      o.start(t); o.stop(t + 0.15);
+    } catch (e) {}
+  }
+  function sfxBoom(big) {
+    if (!actx) return;
+    try {
+      const t = actx.currentTime, dur = big ? 0.7 : 0.4;
+      const len = Math.floor(actx.sampleRate * dur);
+      const buf = actx.createBuffer(1, len, actx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+      const src = actx.createBufferSource(); src.buffer = buf;
+      const f = actx.createBiquadFilter(); f.type = "lowpass";
+      f.frequency.setValueAtTime(big ? 900 : 1400, t);
+      f.frequency.exponentialRampToValueAtTime(80, t + dur);
+      const g = actx.createGain();
+      g.gain.setValueAtTime(big ? 0.16 : 0.09, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      src.connect(f); f.connect(g); g.connect(actx.destination);
+      src.start(t);
+    } catch (e) {}
+  }
+
+  // ============================================================
+  // 星空 / 星云 / 行星
+  // ============================================================
+  function makeStars() {
+    const n = 3200;
+    const pos = new Float32Array(n * 3);
+    const col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const r = 1600 + Math.random() * 1600;
+      const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
+      pos[i*3]   = r * Math.sin(ph) * Math.cos(th);
+      pos[i*3+1] = r * Math.cos(ph);
+      pos[i*3+2] = r * Math.sin(ph) * Math.sin(th);
+      const c = 0.65 + Math.random() * 0.35;
+      const tint = Math.random();
+      col[i*3] = c * (tint > 0.8 ? 0.7 : 1);
+      col[i*3+1] = c * 0.85;
+      col[i*3+2] = c;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    const mat = new THREE.PointsMaterial({ size: 2.2, vertexColors: true,
+      transparent: true, opacity: 0, depthWrite: false, fog: false });
+    const pts = new THREE.Points(geo, mat);
+    scene.add(pts);
+    return { pts, mat };
+  }
+  const stars = makeStars();
+
+  function glowTexture(inner, outer) {
+    const c = document.createElement("canvas"); c.width = c.height = 128;
+    const ctx = c.getContext("2d");
+    const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+    g.addColorStop(0, inner); g.addColorStop(1, outer);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  }
+  const nebulaTex = glowTexture("rgba(150,90,255,0.55)", "rgba(40,20,90,0)");
+  [
+    [-900, 300, -1400, 900, 0x8a5cff],
+    [1000, -200, -1200, 700, 0x3d7bff],
+    [200, 500, -1800, 800, 0xff5ca8]
+  ].forEach(function (a) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: nebulaTex, color: a[4], transparent: true, opacity: 0.35,
+      depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+    sp.position.set(a[0], a[1], a[2]); sp.scale.set(a[3], a[3], 1);
+    scene.add(sp);
+  });
+
+  // 按要求不放置蓝色大行星，太空只有星空、星云和远处光尘
+
+  // ============================================================
+  // 地面战场（开场 / 起飞用）
+  // ============================================================
+  const groundGroup = new THREE.Group();
+  scene.add(groundGroup);
+
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(4000, 4000),
+    new THREE.MeshStandardMaterial({ color: 0x20301f, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2;
+  groundGroup.add(ground);
+
+  const runway = new THREE.Mesh(
+    new THREE.PlaneGeometry(40, 1700),
+    new THREE.MeshStandardMaterial({ color: 0x2c313a, roughness: 0.95 }));
+  runway.rotation.x = -Math.PI / 2;
+  runway.position.set(0, 0.03, -480);
+  groundGroup.add(runway);
+
+  const dashMat = new THREE.MeshBasicMaterial({ color: 0xd8dde8 });
+  for (let z = 340; z > -1300; z -= 26) {
+    const d = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.04, 12), dashMat);
+    d.position.set(0, 0.06, z);
+    groundGroup.add(d);
+  }
+  const edgeMat = new THREE.MeshBasicMaterial({ color: 0x7fd0ff });
+  for (let z = 340; z > -1300; z -= 40) {
+    [-21, 21].forEach(function (x) {
+      const l = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 0.5), edgeMat);
+      l.position.set(x, 0.15, z);
+      groundGroup.add(l);
+    });
+  }
+
+  // 机库 / 塔台 / 山
+  const hangarMat = new THREE.MeshStandardMaterial({ color: 0x3a4150, roughness: 0.8 });
+  const hangarRoofMat = new THREE.MeshStandardMaterial({ color: 0x4a5262, roughness: 0.7 });
+  [[-55, -120, 1], [58, -220, 1.2], [-64, -340, 0.9], [52, -470, 1.1], [-50, -600, 1]]
+    .forEach(function (h) {
+      const w = 26 * h[2], hgt = 12 * h[2], dep = 34 * h[2];
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, dep), hangarMat);
+      b.position.set(h[0], hgt / 2, h[1]);
+      groundGroup.add(b);
+      const roof = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, dep, 16, 1, false, 0, Math.PI),
+        hangarRoofMat);
+      roof.rotation.z = Math.PI / 2;
+      roof.rotation.y = Math.PI / 2;
+      roof.scale.set(1, 1, 0.5);
+      roof.position.set(h[0], hgt, h[1]);
+      groundGroup.add(roof);
+    });
+  const tower = new THREE.Group();
+  const towerBody = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3, 22, 10), hangarMat);
+  towerBody.position.y = 11; tower.add(towerBody);
+  const towerTop = new THREE.Mesh(new THREE.BoxGeometry(8, 5, 8),
+    new THREE.MeshStandardMaterial({ color: 0x223044, emissive: 0x1a3a66, emissiveIntensity: 0.7 }));
+  towerTop.position.y = 24; tower.add(towerTop);
+  tower.position.set(34, 0, -90);
+  groundGroup.add(tower);
+
+  const mtnMat = new THREE.MeshStandardMaterial({ color: 0x1b2a22, roughness: 1 });
+  for (let i = 0; i < 26; i++) {
+    const m = new THREE.Mesh(new THREE.ConeGeometry(120 + Math.random() * 160, 120 + Math.random() * 200, 7), mtnMat);
+    const side = Math.random() < 0.5 ? -1 : 1;
+    m.position.set(side * (500 + Math.random() * 700), 0, 200 - Math.random() * 1900);
+    groundGroup.add(m);
+  }
+
+  // ============================================================
+  // 战斗机模型（玩家蓝白 / 敌机红 / 指挥官紫红）
+  // ============================================================
+  const GEO = {
+    nose: new THREE.ConeGeometry(0.55, 4.2, 10),
+    body: new THREE.BoxGeometry(0.95, 0.72, 2.3),
+    wing: new THREE.BoxGeometry(3.8, 0.09, 1.15),
+    wing2: new THREE.BoxGeometry(1.7, 0.08, 0.8),
+    fin: new THREE.BoxGeometry(0.09, 0.9, 0.9),
+    cockpit: new THREE.SphereGeometry(0.42, 14, 10),
+    engine: new THREE.SphereGeometry(0.28, 10, 8)
+  };
+  function fighterMats(bodyColor, glowColor) {
+    return {
+      body: new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.65, roughness: 0.35 }),
+      dark: new THREE.MeshStandardMaterial({ color: 0x141821, metalness: 0.7, roughness: 0.4 }),
+      glass: new THREE.MeshStandardMaterial({ color: 0x0e2238, metalness: 0.9, roughness: 0.1,
+        emissive: 0x1d4e89, emissiveIntensity: 0.7 }),
+      glow: new THREE.MeshBasicMaterial({ color: glowColor })
+    };
+  }
+  function buildFighter(scale, bodyColor, glowColor) {
+    const m = fighterMats(bodyColor, glowColor);
+    const root = new THREE.Group();
+
+    const nose = new THREE.Mesh(GEO.nose, m.body);
+    nose.rotation.x = -Math.PI / 2; nose.position.z = -1.5; root.add(nose);
+
+    const body = new THREE.Mesh(GEO.body, m.body);
+    body.position.z = 0.5; root.add(body);
+
+    const wing = new THREE.Mesh(GEO.wing, m.body);
+    wing.position.set(0, -0.05, 0.7); root.add(wing);
+
+    const wing2 = new THREE.Mesh(GEO.wing2, m.dark);
+    wing2.position.set(0, 0.02, 1.5); root.add(wing2);
+
+    const fin = new THREE.Mesh(GEO.fin, m.body);
+    fin.position.set(0, 0.55, 1.45); root.add(fin);
+
+    const cockpit = new THREE.Mesh(GEO.cockpit, m.glass);
+    cockpit.scale.set(0.8, 0.62, 1.35);
+    cockpit.position.set(0, 0.42, -0.55); root.add(cockpit);
+
+    const engine = new THREE.Mesh(GEO.engine, m.glow);
+    engine.position.set(0, 0, 1.72); root.add(engine);
+
+    // 尾焰光锥
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.4, 8),
+      new THREE.MeshBasicMaterial({ color: glowColor, transparent: true, opacity: 0.75,
+        blending: THREE.AdditiveBlending, depthWrite: false }));
+    flame.rotation.x = Math.PI / 2;
+    flame.position.set(0, 0, 2.4);
+    root.add(flame);
+
+    root.scale.setScalar(scale || 1);
+    root.userData.engine = engine;
+    root.userData.flame = flame;
+    root.userData.cockpit = cockpit;
+    return root;
+  }
+
+  // 开场停在跑道上的玩家战机
+  const heroJet = buildFighter(1.25, 0xdfe8ff, 0x66ccff);
+  heroJet.position.set(0, 1.1, 0);
+  scene.add(heroJet);
+
+  // 第一人称座舱
+  const cockpit = new THREE.Group();
+  const cockMat = new THREE.MeshStandardMaterial({ color: 0x10151f, metalness: 0.8, roughness: 0.35 });
+  const noseIn = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.32, 2.4), cockMat);
+  noseIn.position.set(0, -0.62, -1.7); noseIn.rotation.x = 0.08; cockpit.add(noseIn);
+  const consoleL = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.28, 1.6), cockMat);
+  consoleL.position.set(-0.62, -0.5, -1.1); cockpit.add(consoleL);
+  const consoleR = consoleL.clone(); consoleR.position.x = 0.62; cockpit.add(consoleR);
+  const strutL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.8), cockMat);
+  strutL.position.set(-0.55, 0.42, -1.2); strutL.rotation.z = -0.25; cockpit.add(strutL);
+  const strutR = strutL.clone(); strutR.position.x = 0.55; strutR.rotation.z = 0.25; cockpit.add(strutR);
+  const stripMat = new THREE.MeshBasicMaterial({ color: 0x55c8ff });
+  [-0.44, 0.44].forEach(function (x) {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 1.1), stripMat);
+    s.position.set(x, -0.34, -1.3); cockpit.add(s);
+  });
+
+  // 驾驶台上的实体方向箭头：只是 3D 模型，不能点击
+  const dash = new THREE.Group();
+  dash.position.set(0, -0.24, -1.12);
+  dash.scale.setScalar(0.88);
+  dash.visible = false;
+  cockpit.add(dash);
+  const dashBase = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.16, 0.42), cockMat);
+  dashBase.position.set(0, -0.39, -0.12);
+  dashBase.rotation.x = -0.18;
+  dash.add(dashBase);
+  const dashPanel = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.62, 0.08), cockMat);
+  dash.add(dashPanel);
+
+  const arrowOffColor = new THREE.Color(0x405570);
+  const arrowOnColor = new THREE.Color(0x9affff);
+  function makeDashArrow(x, y, rotZ) {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: arrowOffColor.clone(), fog: false });
+    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.16, 0.026), mat);
+    stem.position.set(0, -0.045, 0.07);
+    g.add(stem);
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.082, 0.13, 4), mat);
+    head.position.set(0, 0.095, 0.07);
+    g.add(head);
+    g.position.set(x, y, 0.055);
+    g.rotation.z = rotZ;
+    g.userData.mat = mat;
+    dash.add(g);
+    return g;
+  }
+  const moveArrows = {
+    forward: makeDashArrow(0, 0.17, 0),
+    back: makeDashArrow(0, -0.17, Math.PI),
+    left: makeDashArrow(-0.18, 0, Math.PI / 2),
+    right: makeDashArrow(0.18, 0, -Math.PI / 2)
+  };
+
+  cockpit.visible = false;
+  camera.add(cockpit);
+
+  // 冲刺/补给护盾气泡（第一人称套在相机外）
+  const shieldBubble = new THREE.Mesh(
+    new THREE.SphereGeometry(3.4, 24, 16),
+    new THREE.MeshBasicMaterial({ color: 0x55c8ff, transparent: true, opacity: 0.10,
+      side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  shieldBubble.visible = false;
+  camera.add(shieldBubble);
+
+  // ============================================================
+  // 蓝色方块小人：黄色描边、方脑袋/长方身体手脚、没有眼睛
+  // ============================================================
+  const pilot = new THREE.Group();
+  const pilotBlue = new THREE.MeshStandardMaterial({ color: 0x2f7bff, roughness: 0.55, metalness: 0.15 });
+  const pilotEdge = new THREE.LineBasicMaterial({ color: 0xffe14d });
+  function pilotBlock(w, h, d, x, y, z, parent) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), pilotBlue);
+    m.position.set(x, y, z);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), pilotEdge);
+    m.add(edges);
+    (parent || pilot).add(m);
+    return m;
+  }
+  function pilotLimb(w, h, d, x, y) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, y, 0);
+    pilot.add(pivot);
+    pilotBlock(w, h, d, 0, -h / 2, 0, pivot);
+    return pivot;
+  }
+  const pilotLegL = pilotLimb(0.2, 0.62, 0.22, -0.15, 0.62);
+  const pilotLegR = pilotLimb(0.2, 0.62, 0.22, 0.15, 0.62);
+  pilotBlock(0.58, 0.62, 0.34, 0, 0.93, 0);           // 长方形身体
+  const pilotArmL = pilotLimb(0.17, 0.6, 0.2, -0.39, 1.18);
+  const pilotArmR = pilotLimb(0.17, 0.6, 0.2, 0.39, 1.18);
+  pilotBlock(0.52, 0.52, 0.52, 0, 1.52, 0);           // 正方形脑袋（无眼睛）
+  pilot.visible = false;
+  scene.add(pilot);
+
+  // ============================================================
+  // 血条 Sprite
+  // ============================================================
+  function makeHPBar(width) {
+    const c = document.createElement("canvas");
+    c.width = 128; c.height = 30;
+    const tex = new THREE.CanvasTexture(c);
+    tex.minFilter = THREE.LinearFilter;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    sp.scale.set(width, width * 30 / 128, 1);
+    sp.renderOrder = 10;
+    function draw(ratio, text, color) {
+      const ctx = c.getContext("2d");
+      ctx.clearRect(0, 0, 128, 30);
+      ctx.fillStyle = "rgba(0,0,0,0.65)";
+      ctx.fillRect(4, 6, 120, 16);
+      ctx.fillStyle = color || "#ff5a5a";
+      ctx.fillRect(6, 8, 116 * Math.max(0, ratio), 12);
+      ctx.strokeStyle = "rgba(255,255,255,0.7)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(4, 6, 120, 16);
+      ctx.font = "bold 13px sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#fff";
+      ctx.fillText(text, 64, 15);
+      tex.needsUpdate = true;
+    }
+    draw(1, "", "#ff5a5a");
+    return { sp: sp, draw: draw };
+  }
+
+  // ============================================================
+  // 黑洞子弹 / 敌机子弹 / 爆炸特效
+  // ============================================================
+  const bhCoreGeo = new THREE.SphereGeometry(0.34, 14, 12);
+  const bhCoreMat = new THREE.MeshBasicMaterial({ color: 0x1a0033 });
+  const bhRingGeo = new THREE.TorusGeometry(0.55, 0.09, 8, 24);
+  const bhRingMat = new THREE.MeshBasicMaterial({ color: 0xb07bff });
+  const bhRing2Mat = new THREE.MeshBasicMaterial({ color: 0x66d0ff });
+  const bhGlowTex = glowTexture("rgba(170,110,255,0.9)", "rgba(90,40,200,0)");
+  const bhGlowMat = new THREE.SpriteMaterial({ map: bhGlowTex, transparent: true,
+    blending: THREE.AdditiveBlending, depthWrite: false });
+
+  function makeBlackHole() {
+    const g = new THREE.Group();
+    const core = new THREE.Mesh(bhCoreGeo, bhCoreMat); g.add(core);
+    const ring1 = new THREE.Mesh(bhRingGeo, bhRingMat); g.add(ring1);
+    const ring2 = new THREE.Mesh(bhRingGeo, bhRing2Mat);
+    ring2.rotation.x = Math.PI / 2.4; ring2.scale.setScalar(0.7); g.add(ring2);
+    const glow = new THREE.Sprite(bhGlowMat);
+    glow.scale.set(2.4, 2.4, 1); g.add(glow);
+    return g;
+  }
+
+  const ebGeo = new THREE.SphereGeometry(0.32, 10, 8);
+  const ebMat = new THREE.MeshBasicMaterial({ color: 0xff4433 });
+  const ebGlowTex = glowTexture("rgba(255,90,60,0.9)", "rgba(255,40,20,0)");
+  function makeEnemyBolt() {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(ebGeo, ebMat));
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: ebGlowTex, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false }));
+    s.scale.set(1.8, 1.8, 1); g.add(s);
+    return g;
+  }
+
+  const abGeo = new THREE.SphereGeometry(0.26, 10, 8);
+  const abMat = new THREE.MeshBasicMaterial({ color: 0x7df3ff });
+  const abGlowTex = glowTexture("rgba(140,245,255,0.95)", "rgba(40,150,255,0)");
+  const abGlowMat = new THREE.SpriteMaterial({ map: abGlowTex, transparent: true,
+    blending: THREE.AdditiveBlending, depthWrite: false });
+  function makeAllyBolt() {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(abGeo, abMat));
+    const s = new THREE.Sprite(abGlowMat);
+    s.scale.set(1.9, 1.9, 1); g.add(s);
+    return g;
+  }
+
+  // 仅在 W 向前飞行时出现的速度线
+  const STREAK_N = 90;
+  const streakCenter = new Float32Array(STREAK_N * 3);
+  const streakPos = new Float32Array(STREAK_N * 6);
+  for (let i = 0; i < STREAK_N; i++) {
+    streakCenter[i*3] = (Math.random() - 0.5) * 140;
+    streakCenter[i*3+1] = (Math.random() - 0.5) * 90;
+    streakCenter[i*3+2] = -180 + Math.random() * 220;
+  }
+  const streakGeo = new THREE.BufferGeometry();
+  streakGeo.setAttribute("position", new THREE.BufferAttribute(streakPos, 3));
+  const speedStreaks = new THREE.LineSegments(streakGeo, new THREE.LineBasicMaterial({
+    color: 0xe6f8ff, transparent: true, opacity: 0.42,
+    blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  speedStreaks.visible = false;
+  camera.add(speedStreaks);
+
+  const effects = [];
+  function spawnExplosion(pos, scale, big) {
+    const g = new THREE.Group();
+    const fireMat = new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.95,
+      blending: THREE.AdditiveBlending, depthWrite: false });
+    const fire = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), fireMat);
+    g.add(fire);
+    const fire2 = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffe080, transparent: true, opacity: 0.95,
+        blending: THREE.AdditiveBlending, depthWrite: false }));
+    g.add(fire2);
+
+    const n = big ? 40 : 22;
+    const p = new Float32Array(n * 3), v = [];
+    for (let i = 0; i < n; i++) {
+      p[i*3] = p[i*3+1] = p[i*3+2] = 0;
+      const dir = new THREE.Vector3(Math.random()-0.5, Math.random()-0.5, Math.random()-0.5).normalize();
+      v.push(dir.multiplyScalar((big ? 26 : 14) * (0.4 + Math.random())));
+    }
+    const pg = new THREE.BufferGeometry();
+    pg.setAttribute("position", new THREE.BufferAttribute(p, 3));
+    const pts = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xffc060, size: big ? 0.9 : 0.55,
+      transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }));
+    g.add(pts);
+
+    g.position.copy(pos);
+    g.scale.setScalar(scale || 1);
+    scene.add(g);
+    effects.push({ g: g, t: 0, dur: big ? 0.9 : 0.55, fire: fire, fire2: fire2,
+      pts: pts, vels: v, base: scale || 1 });
+    sfxBoom(big);
+  }
+  function updateEffects(dt) {
+    for (let i = effects.length - 1; i >= 0; i--) {
+      const e = effects[i];
+      e.t += dt;
+      const k = e.t / e.dur;
+      if (k >= 1) {
+        scene.remove(e.g);
+        e.g.traverse(function (o) {
+          if (o.geometry && o.geometry !== bhCoreGeo && o.geometry !== bhRingGeo && o.geometry !== ebGeo) {
+            o.geometry.dispose();
+          }
+          if (o.material) {
+            if (o.material.map && o.material.map !== bhGlowTex && o.material.map !== ebGlowTex
+              && o.material.map !== nebulaTex) o.material.map.dispose();
+            o.material.dispose();
+          }
+        });
+        effects.splice(i, 1);
+        continue;
+      }
+      const s = e.base * (0.6 + k * 2.2);
+      e.fire.scale.setScalar(s);
+      e.fire.material.opacity = 0.95 * (1 - k);
+      e.fire2.scale.setScalar(s * (1 - k * 0.5));
+      e.fire2.material.opacity = 0.95 * (1 - k);
+      const arr = e.pts.geometry.attributes.position.array;
+      for (let j = 0; j < e.vels.length; j++) {
+        arr[j*3]   += e.vels[j].x * dt;
+        arr[j*3+1] += e.vels[j].y * dt;
+        arr[j*3+2] += e.vels[j].z * dt;
+        e.vels[j].multiplyScalar(1 - dt * 1.6);
+      }
+      e.pts.geometry.attributes.position.needsUpdate = true;
+      e.pts.material.opacity = 1 - k;
+    }
+  }
+
+  // 点到线段距离（防高速子弹穿透）
+  const _ab = new THREE.Vector3(), _ap = new THREE.Vector3(), _closest = new THREE.Vector3();
+  function segHit(a, b, center, r) {
+    _ab.subVectors(b, a);
+    const len2 = _ab.lengthSq();
+    let t = 0;
+    if (len2 > 1e-8) {
+      _ap.subVectors(center, a);
+      t = Math.max(0, Math.min(1, _ap.dot(_ab) / len2));
+    }
+    _closest.copy(a).addScaledVector(_ab, t);
+    return _closest.distanceTo(center) < r;
+  }
+
+  // ============================================================
+  // 输入
+  // ============================================================
+  const keys = {};
+  let yaw = 0, pitch = 0, rollVis = 0;
+  let dragging = false, lastMX = 0, lastMY = 0;
+  const mouseNDC = new THREE.Vector2(0, 0);
+  const crosshairEl = document.getElementById("crosshair");
+
+  window.addEventListener("keydown", function (e) {
+    ensureAudio();
+    if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
+    keys[e.code] = true;
+    if (e.code === "KeyL" && state === STATE.PLAY && !e.repeat) fireBigHole();
+    if (e.code === "KeyM" && state === STATE.PLAY && !e.repeat) callSupport();
+    if (e.code === "KeyB" && state === STATE.PLAY && !e.repeat) toggleTraining();
+    if (e.code === "KeyZ" && state === STATE.PLAY && !e.repeat) toggleView();
+    if (e.code === "KeyR" && (state === STATE.OVER)) restartGame();
+  });
+  window.addEventListener("keyup", function (e) {
+    keys[e.code] = false;
+  });
+  window.addEventListener("blur", function () {
+    Object.keys(keys).forEach(function (k) { keys[k] = false; });
+  });
+
+  const canvas = renderer.domElement;
+  canvas.style.cursor = "crosshair";
+  canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  canvas.addEventListener("pointerdown", function (e) {
+    ensureAudio();
+    if (state !== STATE.PLAY) return;
+    dragging = true;
+    lastMX = e.clientX; lastMY = e.clientY;
+    if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+      try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(function(){}); } catch (err) {}
+    }
+  });
+  window.addEventListener("pointerup", function () { dragging = false; });
+  window.addEventListener("mousemove", function (e) {
+    if (state === STATE.CINE) {
+      mouseNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouseNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      return;
+    }
+    if (state !== STATE.PLAY) return;
+    let dx = 0, dy = 0;
+    if (document.pointerLockElement === canvas) {
+      dx = e.movementX || 0; dy = e.movementY || 0;
+    } else if (dragging) {
+      dx = e.clientX - lastMX; dy = e.clientY - lastMY;
+      lastMX = e.clientX; lastMY = e.clientY;
+    } else {
+      return;
+    }
+    const sens = 0.0022;
+    yaw -= dx * sens;
+    pitch -= dy * sens;
+    pitch = Math.max(-1.45, Math.min(1.45, pitch));
+  });
+  document.addEventListener("pointerlockchange", function () {
+    updateLockHint();
+  });
+
+  // ============================================================
+  // DOM
+  // ============================================================
+  const subtitleEl = document.getElementById("subtitle");
+  const hudEl = document.getElementById("hud");
+  const hpFill = document.getElementById("hpFill");
+  const hpText = document.getElementById("hpText");
+  const killText = document.getElementById("killText");
+  const scoreText = document.getElementById("scoreText");
+  const bossWrap = document.getElementById("bossWrap");
+  const bossFill = document.getElementById("bossFill");
+  const bossName = document.getElementById("bossName");
+  const hitmarkerEl = document.getElementById("hitmarker");
+  const bannerEl = document.getElementById("banner");
+  const lockHintEl = document.getElementById("lockHint");
+  const damageEl = document.getElementById("damage");
+  const timeCardEl = document.getElementById("timeCard");
+  const endScreen = document.getElementById("endScreen");
+  const endTitle = document.getElementById("endTitle");
+  const endStats = document.getElementById("endStats");
+  const fadeEl = document.getElementById("fade");
+  const shieldWrap = document.getElementById("shieldWrap");
+  const shieldFill = document.getElementById("shieldFill");
+  const shieldText = document.getElementById("shieldText");
+  const rareText = document.getElementById("rareText");
+  const modeTag = document.getElementById("modeTag");
+  const abilityEl = document.getElementById("abilityTimer");
+  const supplyPanel = document.getElementById("supplyPanel");
+
+  let subTimer = null;
+  function say(text, hold) {
+    subtitleEl.textContent = text;
+    subtitleEl.classList.add("show");
+    if (subTimer) clearTimeout(subTimer);
+    if (hold) subTimer = setTimeout(function () { subtitleEl.classList.remove("show"); }, hold);
+  }
+  function hideSub() { subtitleEl.classList.remove("show"); }
+
+  let bannerTimer = null;
+  function banner(text, ms) {
+    bannerEl.textContent = text;
+    bannerEl.classList.add("show");
+    if (bannerTimer) clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(function () { bannerEl.classList.remove("show"); }, ms || 2600);
+  }
+  let hitT = 0;
+  function showHit() { hitmarkerEl.classList.add("show"); hitT = 0.12; }
+
+  function updateLockHint() {
+    if (state === STATE.PLAY && document.pointerLockElement !== canvas) {
+      lockHintEl.classList.add("show");
+    } else {
+      lockHintEl.classList.remove("show");
+    }
+  }
+
+  document.getElementById("restartBtn").addEventListener("click", function () {
+    ensureAudio();
+    restartGame();
+  });
+
+  // ============================================================
+  // 状态机
+  // ============================================================
+  const STATE = { LOAD: 0, CINE: 1, BOARD: 2, TAKEOFF: 3, CARD: 4, PLAY: 5, OVER: 6 };
+  let state = STATE.LOAD;
+  let stateT = 0;
+
+  // 开场元素
+  const cinePlanes = [];
+  const cineBullets = [];
+  let cineSpawnT = 0;
+  let cineBoomT = 0;
+  let cineKills = 0;
+  let cineFired = {};
+  const cineCamFrom = new THREE.Vector3();
+  const cineLookFrom = new THREE.Vector3();
+  const raycaster = new THREE.Raycaster();
+
+  function clearGroup(arr) {
+    arr.forEach(function (o) {
+      scene.remove(o.group || o);
+      if (o.bar) {
+        scene.remove(o.bar.sp);
+        o.bar.sp.material.map.dispose();
+        o.bar.sp.material.dispose();
+      }
+    });
+    arr.length = 0;
+  }
+
+  function spawnCinePlane() {
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const jet = buildFighter(1.25, 0xcc3a44, 0xff7a3c);
+    jet.position.set(side * (90 + Math.random() * 80), 16 + Math.random() * 26, -280 - Math.random() * 80);
+    const vel = new THREE.Vector3(-side * (20 + Math.random() * 18), -2 - Math.random() * 4,
+      62 + Math.random() * 26);
+    jet.userData.vel = vel;
+    jet.userData.hp = 40;
+    jet.lookAt(jet.position.clone().add(vel));
+    scene.add(jet);
+    const bar = makeHPBar(1.5);
+    bar.draw(1, "40", "#ff6a5a");
+    scene.add(bar.sp);
+    cinePlanes.push({ group: jet, bar: bar, hp: 40, maxHp: 40, vel: vel });
+  }
+
+  function cineShoot(dt) {
+    if (!keys["KeyV"] && !keys["KeyU"]) return;
+    if (cineShoot.cd > 0) { cineShoot.cd -= dt; return; }
+    cineShoot.cd = 0.16;
+    ensureAudio(); sfxShoot();
+
+    raycaster.setFromCamera(mouseNDC, camera);
+    const dir = raycaster.ray.direction.clone();
+    const g = makeBlackHole();
+    g.position.copy(camera.position).addScaledVector(dir, 2);
+    scene.add(g);
+    cineBullets.push({ group: g, vel: dir.multiplyScalar(320), life: 2, prev: g.position.clone() });
+  }
+  cineShoot.cd = 0;
+
+  function updateCine(dt) {
+    // 镜头轻微呼吸
+    const t = stateT;
+    camera.position.set(16 + Math.sin(t * 0.3) * 1.2, 7 + Math.sin(t * 0.5) * 0.5, 34);
+    camera.lookAt(0, 5 + Math.sin(t * 0.4) * 0.6, -90);
+
+    // 字幕时间轴
+    const lines = [
+      [0.4, "指挥部：全体注意，做好逃离准备！"],
+      [3.8, "指挥部：士兵开始战斗！拦住敌机！"],
+      [8.2, "移动鼠标瞄准，按住 V 发射黑洞子弹！"],
+      [14.5, "敌机火力很猛，再坚持一会儿！"],
+      [19.0, "快！进入战斗机，准备起飞！"]
+    ];
+    for (let i = 0; i < lines.length; i++) {
+      if (t >= lines[i][0] && !cineFired[i]) {
+        cineFired[i] = true;
+        say(lines[i][1]);
+      }
+    }
+
+    // 敌机
+    cineSpawnT -= dt;
+    if (cineSpawnT <= 0 && t > 3 && t < 18) {
+      cineSpawnT = 2.2 + Math.random() * 1.6;
+      spawnCinePlane();
+    }
+    for (let i = cinePlanes.length - 1; i >= 0; i--) {
+      const p = cinePlanes[i];
+      p.group.position.addScaledVector(p.vel, dt);
+      p.group.lookAt(p.group.position.clone().add(p.vel));
+      p.bar.sp.position.copy(p.group.position);
+      p.bar.sp.position.y += 2.2;
+      if (p.group.position.z > 70 || Math.abs(p.group.position.x) > 260) {
+        scene.remove(p.group); scene.remove(p.bar.sp);
+        p.bar.sp.material.map.dispose(); p.bar.sp.material.dispose();
+        cinePlanes.splice(i, 1);
+      }
+    }
+
+    // 地面爆炸
+    cineBoomT -= dt;
+    if (cineBoomT <= 0) {
+      cineBoomT = 0.7 + Math.random() * 1.1;
+      spawnExplosion(new THREE.Vector3((Math.random()-0.5)*44, 1, -60 - Math.random()*240),
+        0.8 + Math.random()*0.7, false);
+    }
+
+    // 子弹
+    cineShoot(dt);
+    for (let i = cineBullets.length - 1; i >= 0; i--) {
+      const b = cineBullets[i];
+      b.prev.copy(b.group.position);
+      b.group.position.addScaledVector(b.vel, dt);
+      b.group.rotation.z += dt * 9;
+      b.group.children[1].rotation.x += dt * 6;
+      b.life -= dt;
+      let hit = false;
+      for (let j = cinePlanes.length - 1; j >= 0; j--) {
+        const p = cinePlanes[j];
+        if (segHit(b.prev, b.group.position, p.group.position, 2.4 * 1.25 + 0.4)) {
+          p.hp -= 20;
+          showHit();
+          if (p.hp <= 0) {
+            spawnExplosion(p.group.position.clone(), 1.4, true);
+            scene.remove(p.group); scene.remove(p.bar.sp);
+            p.bar.sp.material.map.dispose(); p.bar.sp.material.dispose();
+            cinePlanes.splice(j, 1);
+            cineKills++;
+          } else {
+            p.bar.draw(p.hp / p.maxHp, String(p.hp), "#ff6a5a");
+          }
+          hit = true;
+          break;
+        }
+      }
+      if (hit || b.life <= 0) {
+        scene.remove(b.group);
+        cineBullets.splice(i, 1);
+      }
+    }
+
+    if (t > 22.5) startBoarding();
+  }
+
+  function startBoarding() {
+    setState(STATE.BOARD);
+    cineCamFrom.copy(camera.position);
+    cineLookFrom.set(0, 5, -90);
+    clearGroup(cinePlanes);
+    clearGroup(cineBullets);
+    hideSub();
+    supplyPanel.classList.remove("show");
+    lockHintEl.classList.remove("show");
+    cockpit.visible = false;
+    heroJet.visible = true;
+    say("登上战斗机……", 2200);
+
+    // 蓝色方块小人从左侧登机
+    pilot.visible = true;
+    pilot.position.set(-1.85, 1.12, -0.55);
+    pilot.rotation.set(0, -Math.PI / 2, 0);
+    [pilotLegL, pilotLegR, pilotArmL, pilotArmR].forEach(function (p) {
+      p.rotation.set(0, 0, 0);
+    });
+    if (heroJet.userData.cockpit) heroJet.userData.cockpit.position.y = 0.97;
+  }
+
+  function updateBoarding(dt) {
+    const t = stateT;
+    const clamp01 = function (v) { return Math.max(0, Math.min(1, v)); };
+    const ease = function (p) { return p < 0.5 ? 2*p*p : 1 - Math.pow(-2*p+2, 2)/2; };
+
+    // 镜头靠近左侧座舱
+    const p = ease(clamp01(t / 2.4));
+    camera.position.lerpVectors(cineCamFrom, new THREE.Vector3(-3.5, 2.7, 4.8), p);
+    camera.lookAt(0, 1.5, -0.5);
+
+    // 登机时发动机保持小尾焰
+    const idleFlame = heroJet.userData.flame;
+    if (idleFlame) idleFlame.scale.set(0.7, 0.7, 0.45 + Math.sin(t * 18) * 0.1);
+
+    // 0-1.1s 左脚先踩进座舱
+    const leftStep = t < 1.1 ? Math.sin(clamp01(t / 1.1) * Math.PI) * 1.05 : 0;
+    pilotLegL.rotation.x = leftStep;
+    pilotArmL.rotation.x = -leftStep * 0.5;
+
+    // 1.1-2.2s 右脚再站进去
+    if (t >= 1.1) {
+      const rightStep = t < 2.2 ? Math.sin(clamp01((t - 1.1) / 1.1) * Math.PI) * 1.05 : 0;
+      pilotLegR.rotation.x = rightStep;
+      pilotArmR.rotation.x = -rightStep * 0.5;
+    }
+
+    // 小人身子往座舱中间挪
+    const moveIn = ease(clamp01(t / 2.4));
+    pilot.position.x = -1.85 + moveIn * 1.25;
+
+    // 2.2-3.3s 在战斗机里站起来
+    if (t >= 2.2 && t < 3.3) {
+      const k = ease(clamp01((t - 2.2) / 1.1));
+      pilot.position.y = 1.12 + k * 0.32;
+      pilotLegL.rotation.x *= (1 - k);
+      pilotLegR.rotation.x *= (1 - k);
+      pilotArmL.rotation.x *= (1 - k);
+      pilotArmR.rotation.x *= (1 - k);
+    }
+
+    // 3.3-3.7s 瞬间坐下去（快速）
+    if (t >= 3.3) {
+      const sitK = clamp01((t - 3.3) / 0.35);
+      const sitEase = sitK * sitK; // 加速坐下
+      pilot.position.y = 1.44 - sitEase * 0.3;
+      const sitLeg = 1.25 * sitEase;
+      pilotLegL.rotation.x = sitLeg;
+      pilotLegR.rotation.x = sitLeg;
+    }
+
+    // 坐下后转身，脸朝机头前方
+    if (t < 3.65) {
+      pilot.rotation.y = -Math.PI / 2;
+    } else {
+      const turnK = ease(clamp01((t - 3.65) / 0.55));
+      pilot.rotation.y = -Math.PI / 2 * (1 - turnK);
+    }
+
+    // 3.9-4.7s 座舱盖关闭，小人顺势沉进座舱
+    if (t >= 3.9) {
+      const closeK = ease(clamp01((t - 3.9) / 0.8));
+      if (heroJet.userData.cockpit) {
+        heroJet.userData.cockpit.position.y = 0.97 - closeK * 0.55;
+      }
+      pilot.position.y -= closeK * 0.45 * dt * 2.2;
+      if (t > 4.7) pilot.visible = false;
+    }
+
+    if (t > 4.7) say("舱门关闭，准备起飞！");
+    fadeEl.style.opacity = Math.min(1, Math.max(0, (t - 5.3) / 0.6)).toString();
+    if (t > 6.0) {
+      fadeEl.style.opacity = "1";
+      pilot.visible = false;
+      setState(STATE.TAKEOFF);
+    }
+  }
+
+  let takeoffDist = 0;
+  function updateTakeoff(dt) {
+    const t = stateT;
+    if (t < 0.05) fadeEl.style.opacity = "1";
+    fadeEl.style.opacity = Math.max(0, 1 - t / 1.0).toString();
+
+    const speed = 12 + t * 22;
+    takeoffDist += speed * dt;
+    let y = 1.1, pitch = 0;
+    if (t > 3) {
+      const k = t - 3;
+      y = 1.1 + 16 * Math.pow(k, 1.55);
+      pitch = Math.min(0.46, k * 0.22);
+    }
+    heroJet.position.set(0, y, -takeoffDist);
+    heroJet.rotation.x = pitch;
+    const fl = heroJet.userData.flame;
+    if (fl) fl.scale.z = 1 + Math.sin(t * 30) * 0.18 + t * 0.06;
+
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, 0, 0));
+    const offset = new THREE.Vector3(0, 4.4, 13).applyQuaternion(q);
+    camera.position.copy(heroJet.position).add(offset);
+    const look = heroJet.position.clone()
+      .add(new THREE.Vector3(0, 1.5, -14).applyQuaternion(q));
+    camera.lookAt(look);
+    camera.fov = 70 + Math.min(22, Math.max(0, t - 3) * 5);
+    camera.updateProjectionMatrix();
+
+    // 天空过渡到太空
+    const skyK = Math.max(0, Math.min(1, (t - 4) / 2.5));
+    bgColor.setRGB(
+      0.16 * (1-skyK) + 0.005 * skyK,
+      0.21 * (1-skyK) + 0.008 * skyK,
+      0.31 * (1-skyK) + 0.02 * skyK);
+    scene.fog.color.copy(bgColor);
+    stars.mat.opacity = skyK;
+    if (t > 5.6) groundGroup.visible = false;
+
+    if (t > 7.4) fadeEl.style.opacity = Math.min(1, (t - 7.4) / 1.0).toString();
+    if (t > 8.6) {
+      fadeEl.style.opacity = "1";
+      setState(STATE.CARD);
+    }
+  }
+
+  function updateCard(dt) {
+    if (stateT < 0.1) {
+      fadeEl.style.opacity = "0";
+      hideSub();
+      timeCardEl.classList.add("show");
+      // 重启动画
+      const l1 = timeCardEl.querySelector(".l1"), l2 = timeCardEl.querySelector(".l2");
+      l1.style.animation = "none"; l2.style.animation = "none";
+      void l1.offsetWidth;
+      l1.style.animation = ""; l2.style.animation = "";
+    }
+    if (stateT > 4.8) {
+      timeCardEl.classList.remove("show");
+      startPlay();
+    }
+  }
+
+  // ============================================================
+  // 正式空战
+  // ============================================================
+  const player = {
+    pos: new THREE.Vector3(0, 0, 0),
+    vel: new THREE.Vector3(),
+    hp: 100, maxHp: 100,
+    fireCd: 0, alive: true
+  };
+  const FLEET_TOTAL = 1666;
+  const WAVE_SIZE = 100;
+  const WAVE_INTERVAL = 60;
+  const WORLD_HALF = 5000;
+  const CHUNK_SIZE = 1000;
+  const ACTIVE_RADIUS = 2600;
+  let enemies = [], pBullets = [], eBullets = [];
+  let kills = 0, score = 0, playT = 0, spawnT = 1.2;
+  let fleetSpawned = 0, commanderPending = false, nextCommanderKills = 6;
+  let commander = null;
+  let overT = -1, winFlag = false, shake = 0, dmgFlash = 0;
+  let waveNumber = 0, waveState = "fight", waveTimer = 0, waveActive = 0, waveTotal = 0, waveStartSpawned = 0;
+  let chests = [], deathMarkers = [], worldChunks = new Map(), asteroidGroup = null;
+  let hiddenPlanets = [], asteroidBelts = [];
+  const enemyViewPools = { normal: [], commander: [], dummy: [] };
+
+  // L 巨型黑洞 / M 支援舰队
+  const BIG_HOLE_CD = 4.0, ALLY_QUOTA = 20;
+  let bigCd = 0;
+  let allies = [], supportState = "", supportT = 0, assistKills = 0;
+  // 护盾 / 稀有物资 / 强化武器
+  let shield = 0, rare = 0, powered = false;
+  // B 训练场 / Z 视角
+  let training = false, dummyT = 0;
+  let dashOpen = false;
+  // 隐藏闪光补给星
+  let supplyStar = null, starTimer = 14, supplyPanelT = 0;
+
+  const wavePanel = document.getElementById("wavePanel");
+  const waveTitle = document.getElementById("waveTitle");
+  const waveTimerEl = document.getElementById("waveTimer");
+  const waveHint = document.getElementById("waveHint");
+
+  function waveRemaining() {
+    return Math.max(0, FLEET_TOTAL - fleetSpawned);
+  }
+
+  function startWave() {
+    if (fleetSpawned >= FLEET_TOTAL) {
+      waveState = "done";
+      wavePanel.classList.remove("show");
+      return;
+    }
+    waveNumber++;
+    waveState = "fight";
+    waveStartSpawned = fleetSpawned;
+    waveActive = Math.min(WAVE_SIZE, waveRemaining());
+    waveTotal = waveActive;
+    spawnT = 1.0;
+    wavePanel.classList.add("show");
+    waveTitle.textContent = "第 " + waveNumber + " 波 · " + waveActive + " 架";
+    waveTimerEl.textContent = "交战中";
+    waveHint.textContent = "每秒投放 10 架；清空后休息 60 秒开宝箱";
+    banner("第 " + waveNumber + " 波来袭：" + waveActive + " 架敌机！", 2600);
+  }
+
+  function enterIntermission() {
+    waveState = "break";
+    waveTimer = WAVE_INTERVAL;
+    wavePanel.classList.add("show");
+    waveTitle.textContent = "第 " + waveNumber + " 波已清空";
+    waveHint.textContent = "间隔期可飞远，死亡区和隐藏星球会刷新宝箱";
+    spawnDeathChests();
+    spawnHiddenPlanet();
+    if (Math.random() < 0.65) spawnHiddenPlanet();
+    banner("一分钟休整：去死亡区和小行星带找宝箱！", 2800);
+  }
+
+  function updateWave(dt) {
+    if (training || waveState === "done") return;
+    if (waveState === "fight") {
+      const aliveReal = enemies.filter(function (e) { return !e.dummy; }).length;
+      const spawnedInWave = fleetSpawned - waveStartSpawned;
+      waveTitle.textContent = "第 " + waveNumber + " 波 · 剩余 " + Math.max(0, waveActive) + " 架";
+      if (kills < FLEET_TOTAL && spawnedInWave >= waveTotal && aliveReal === 0 && waveActive <= 0) {
+        enterIntermission();
+      }
+      return;
+    }
+    if (waveState === "break") {
+      waveTimer = Math.max(0, waveTimer - dt);
+      waveTimerEl.textContent = waveTimer.toFixed(1) + "s";
+      if (waveTimer <= 0) startWave();
+    }
+  }
+
+  function disposeDynamicGroup(root) {
+    if (!root) return;
+    const geometries = new Set();
+    const materials = new Set();
+    root.traverse(function (obj) {
+      if (obj.geometry) geometries.add(obj.geometry);
+      if (obj.material) {
+        if (Array.isArray(obj.material)) obj.material.forEach(function (m) { materials.add(m); });
+        else materials.add(obj.material);
+      }
+    });
+    geometries.forEach(function (g) { g.dispose(); });
+    materials.forEach(function (m) { m.dispose(); });
+  }
+
+  function makeChestMesh() {
+    const g = new THREE.Group();
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(2.4, 1.5, 1.7),
+      new THREE.MeshStandardMaterial({ color: 0x8a5a24, metalness: 0.55, roughness: 0.35,
+        emissive: 0x3a1d05, emissiveIntensity: 0.55 }));
+    box.position.y = 0.75;
+    g.add(box);
+    const lid = new THREE.Mesh(
+      new THREE.BoxGeometry(2.55, 0.42, 1.85),
+      new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 0.7, roughness: 0.25,
+        emissive: 0x5a3508, emissiveIntensity: 0.45 }));
+    lid.position.y = 1.62;
+    g.add(lid);
+    const stripe = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 1.75, 1.9),
+      new THREE.MeshBasicMaterial({ color: 0x8ff0ff }));
+    stripe.position.y = 0.85;
+    g.add(stripe);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: starGlowTex,
+      color: 0x7dffd0, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending,
+      depthWrite: false, fog: false }));
+    glow.scale.set(9, 9, 1);
+    g.add(glow);
+    return g;
+  }
+
+  function makeDeathMarker(pos) {
+    const g = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(5.2, 0.12, 8, 40),
+      new THREE.MeshBasicMaterial({ color: 0xff7a6a, transparent: true, opacity: 0.72 }));
+    ring.rotation.x = Math.PI / 2;
+    g.add(ring);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 26, 8, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xff5a6a, transparent: true, opacity: 0.22,
+        side: THREE.DoubleSide, depthWrite: false }));
+    beam.position.y = 13;
+    g.add(beam);
+    g.position.copy(pos);
+    scene.add(g);
+    return { group: g, ring: ring, t: Math.random() * 6 };
+  }
+
+  function spawnDeathChests() {
+    const spots = deathMarkers.slice(-18);
+    for (let i = 0; i < 10; i++) {
+      let base;
+      if (spots.length && Math.random() < 0.78) {
+        base = spots[Math.floor(Math.random() * spots.length)].group.position.clone();
+        base.x += (Math.random() - 0.5) * 28;
+        base.y += (Math.random() - 0.5) * 18;
+        base.z += (Math.random() - 0.5) * 28;
+      } else {
+        const dir = new THREE.Vector3(Math.random() - 0.5, (Math.random() - 0.5) * 0.45,
+          Math.random() - 0.5).normalize();
+        base = player.pos.clone().addScaledVector(dir, 360 + Math.random() * 520);
+      }
+      base.x = THREE.MathUtils.clamp(base.x, -WORLD_HALF + 80, WORLD_HALF - 80);
+      base.y = THREE.MathUtils.clamp(base.y, -420, 420);
+      base.z = THREE.MathUtils.clamp(base.z, -WORLD_HALF + 80, WORLD_HALF - 80);
+      const group = makeChestMesh();
+      group.position.copy(base);
+      scene.add(group);
+      chests.push({ group: group, opened: false, t: Math.random() * 6 });
+    }
+  }
+
+  function spawnChestAt(pos) {
+    const group = makeChestMesh();
+    group.position.copy(pos);
+    scene.add(group);
+    chests.push({ group: group, opened: false, t: Math.random() * 6 });
+  }
+
+  function makeHiddenPlanetMesh() {
+    const g = new THREE.Group();
+    const sphere = new THREE.Mesh(
+      new THREE.SphereGeometry(34, 32, 20),
+      new THREE.MeshStandardMaterial({ color: 0x8a4dff, emissive: 0x4b1d9a,
+        emissiveIntensity: 0.75, roughness: 0.55, metalness: 0.15 }));
+    g.add(sphere);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(52, 1.4, 10, 72),
+      new THREE.MeshBasicMaterial({ color: 0xffd36a, transparent: true, opacity: 0.82 }));
+    ring.rotation.x = Math.PI / 2.4;
+    g.add(ring);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: starGlowTex,
+      color: 0xc78bff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending,
+      depthWrite: false, fog: false }));
+    glow.scale.set(150, 150, 1);
+    g.add(glow);
+    return { group: g, sphere: sphere, ring: ring };
+  }
+
+  function spawnAsteroidBelt(center, count) {
+    const group = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color: 0x74685d, roughness: 0.96, metalness: 0.06 });
+    for (let i = 0; i < count; i++) {
+      const r = 3 + Math.random() * 11;
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), mat);
+      const a = Math.random() * Math.PI * 2;
+      const radius = 55 + Math.random() * 150;
+      rock.position.set(Math.cos(a) * radius, (Math.random() - 0.5) * 55, Math.sin(a) * radius);
+      rock.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+      rock.scale.set(0.8 + Math.random() * 0.8, 0.7 + Math.random() * 0.7, 0.8 + Math.random() * 0.8);
+      group.add(rock);
+    }
+    group.position.copy(center);
+    scene.add(group);
+    asteroidBelts.push(group);
+  }
+
+  function spawnHiddenPlanet() {
+    const dir = new THREE.Vector3(Math.random() - 0.5, (Math.random() - 0.5) * 0.28,
+      Math.random() - 0.5).normalize();
+    const dist = 1300 + Math.random() * 2300;
+    const pos = player.pos.clone().addScaledVector(dir, dist);
+    pos.x = THREE.MathUtils.clamp(pos.x, -WORLD_HALF + 200, WORLD_HALF - 200);
+    pos.z = THREE.MathUtils.clamp(pos.z, -WORLD_HALF + 200, WORLD_HALF - 200);
+    pos.y = THREE.MathUtils.clamp(pos.y, -360, 360);
+    const mesh = makeHiddenPlanetMesh();
+    mesh.group.position.copy(pos);
+    scene.add(mesh.group);
+    hiddenPlanets.push({ group: mesh.group, sphere: mesh.sphere, ring: mesh.ring, t: Math.random() * 6 });
+    spawnAsteroidBelt(pos, 26 + Math.floor(Math.random() * 14));
+    for (let i = 0; i < 3; i++) {
+      const p = pos.clone();
+      p.x += (Math.random() - 0.5) * 120;
+      p.y += (Math.random() - 0.5) * 55;
+      p.z += (Math.random() - 0.5) * 120;
+      spawnChestAt(p);
+    }
+  }
+
+  function removeChest(index) {
+    const c = chests[index];
+    scene.remove(c.group);
+    disposeDynamicGroup(c.group);
+    chests.splice(index, 1);
+  }
+
+  function openChest(index) {
+    const c = chests[index];
+    if (!c || c.opened) return;
+    c.opened = true;
+    const pos = c.group.position.clone();
+    spawnExplosion(pos, 2.2, true);
+    removeChest(index);
+
+    const roll = Math.random();
+    if (roll < 0.38) {
+      const gain = 10 + Math.floor(Math.random() * 11);
+      player.maxHp += gain;
+      player.hp = Math.min(player.maxHp, player.hp + gain);
+      banner("超能量：耐久上限 +" + gain + "，血量恢复一格！", 2600);
+    } else if (roll < 0.72) {
+      const gain = 20 + Math.floor(Math.random() * 21);
+      shield += gain;
+      shieldBubble.visible = true;
+      banner("超能量：护盾 +" + gain + "！", 2600);
+    } else if (roll < 0.86) {
+      const delta = Math.random() < 0.5 ? -15 : 15;
+      waveTimer = THREE.MathUtils.clamp(waveTimer + delta, 5, 120);
+      banner(delta > 0 ? "奇怪增益：休整时间 +15 秒！" : "奇怪增益：休整时间 -15 秒！", 2600);
+    } else {
+      const buffs = [
+        "黑洞炮射速提升！",
+        "护盾回充器启动！",
+        "稀有晶体 ×25！",
+        "机体冷却强化！"
+      ];
+      rare += 25;
+      powered = true;
+      banner(buffs[Math.floor(Math.random() * buffs.length)], 2600);
+    }
+    updateHUD();
+  }
+
+  function clearChestsAndMarkers() {
+    chests.forEach(function (c) {
+      scene.remove(c.group);
+      disposeDynamicGroup(c.group);
+    });
+    chests = [];
+    deathMarkers.forEach(function (m) {
+      scene.remove(m.group);
+      disposeDynamicGroup(m.group);
+    });
+    deathMarkers = [];
+    hiddenPlanets.forEach(function (p) {
+      scene.remove(p.group);
+      disposeDynamicGroup(p.group);
+    });
+    hiddenPlanets = [];
+    asteroidBelts.forEach(function (g) {
+      scene.remove(g);
+      disposeDynamicGroup(g);
+    });
+    asteroidBelts = [];
+  }
+
+  function chunkKey(x, z) {
+    return Math.floor(x / CHUNK_SIZE) + "," + Math.floor(z / CHUNK_SIZE);
+  }
+
+  function buildAsteroidChunk(cx, cz) {
+    const key = cx + "," + cz;
+    if (worldChunks.has(key)) return;
+    const group = new THREE.Group();
+    const count = 10 + Math.floor(Math.random() * 10);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x6b6258, roughness: 0.95, metalness: 0.08 });
+    for (let i = 0; i < count; i++) {
+      const r = 3 + Math.random() * 10;
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), mat);
+      rock.position.set(
+        cx * CHUNK_SIZE + Math.random() * CHUNK_SIZE,
+        (Math.random() - 0.5) * 260,
+        cz * CHUNK_SIZE + Math.random() * CHUNK_SIZE);
+      rock.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+      rock.scale.set(1 + Math.random() * 0.7, 0.7 + Math.random() * 0.8, 0.8 + Math.random() * 0.7);
+      group.add(rock);
+    }
+    scene.add(group);
+    worldChunks.set(key, group);
+  }
+
+  function updateWorldChunks() {
+    const pcx = Math.floor(player.pos.x / CHUNK_SIZE);
+    const pcz = Math.floor(player.pos.z / CHUNK_SIZE);
+    const radius = Math.ceil(ACTIVE_RADIUS / CHUNK_SIZE);
+    for (let dx = -radius; dx <= radius; dx++) {
+      for (let dz = -radius; dz <= radius; dz++) {
+        const cx = pcx + dx, cz = pcz + dz;
+        const centerX = cx * CHUNK_SIZE + CHUNK_SIZE / 2;
+        const centerZ = cz * CHUNK_SIZE + CHUNK_SIZE / 2;
+        if (Math.hypot(centerX - player.pos.x, centerZ - player.pos.z) <= ACTIVE_RADIUS) {
+          buildAsteroidChunk(cx, cz);
+        }
+      }
+    }
+    worldChunks.forEach(function (group, key) {
+      const parts = key.split(",");
+      const cx = Number(parts[0]), cz = Number(parts[1]);
+      const centerX = cx * CHUNK_SIZE + CHUNK_SIZE / 2;
+      const centerZ = cz * CHUNK_SIZE + CHUNK_SIZE / 2;
+      if (Math.hypot(centerX - player.pos.x, centerZ - player.pos.z) > ACTIVE_RADIUS + CHUNK_SIZE * 1.5) {
+        scene.remove(group);
+        disposeDynamicGroup(group);
+        worldChunks.delete(key);
+      }
+    });
+  }
+
+  function clearWorldChunks() {
+    worldChunks.forEach(function (group) {
+      scene.remove(group);
+      disposeDynamicGroup(group);
+    });
+    worldChunks.clear();
+  }
+
+  function startPlay() {
+    setState(STATE.PLAY);
+    fadeEl.style.opacity = "0";
+    groundGroup.visible = false;
+    dashOpen = false;
+    dash.visible = false;
+    cockpit.visible = true;
+    heroJet.visible = false;
+    heroJet.position.set(0, 0, 0);
+    heroJet.rotation.set(0, 0, 0);
+    camera.fov = 70;
+    camera.updateProjectionMatrix();
+    bgColor.set(0x02030a);
+    scene.fog.color.set(0x02030a);
+    scene.fog.near = 200; scene.fog.far = 2200;
+    stars.mat.opacity = 1;
+    hudEl.classList.add("show");
+    hideSub();
+    pilot.visible = false;
+    modeTag.classList.remove("show");
+    abilityEl.classList.remove("show");
+    supplyPanel.classList.remove("show");
+    shieldBubble.visible = false;
+    speedStreaks.visible = false;
+    resetStreaks();
+    clearChestsAndMarkers();
+    clearWorldChunks();
+    waveNumber = 0; waveState = "fight"; waveTimer = 0; waveActive = 0; waveTotal = 0; waveStartSpawned = 0;
+    wavePanel.classList.remove("show");
+    updateLockHint();
+    startWave();
+  }
+
+  function clearAllEnemies() {
+    enemies.forEach(releaseEnemyView);
+    enemies = [];
+  }
+
+  // ---------- L 巨型黑洞 ----------
+  function fireBigHole() {
+    if (state !== STATE.PLAY || !player.alive || bigCd > 0) return;
+    bigCd = BIG_HOLE_CD;
+    const dir = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
+    const g = makeBlackHole();
+    g.scale.setScalar(4.6);
+    g.position.copy(camera.position).addScaledVector(dir, 3.2);
+    scene.add(g);
+    pBullets.push({
+      group: g, vel: dir.multiplyScalar(330), life: 4, prev: g.position.clone(),
+      big: true, fuse: 0.5, radius: 3.2, damage: 9999
+    });
+    banner("巨型黑洞！", 1200);
+    sfxBoom(true);
+  }
+
+  function splitBigHole(pos) {
+    spawnExplosion(pos.clone(), 3.4, true);
+    sfxBoom(true);
+
+    // 大范围吞噬伤害
+    const AOE = 135;
+    for (let j = enemies.length - 1; j >= 0; j--) {
+      const e = enemies[j];
+      if (e.group.position.distanceTo(pos) < AOE) {
+        e.hp -= e.commander ? 320 : 520;
+        if (e.hp <= 0) {
+          killEnemy(j, "hole");
+        } else {
+          e.bar.draw(e.hp / e.maxHp, String(Math.ceil(e.hp)),
+            e.commander ? "#ff3d6e" : "#ff6a5a");
+          if (e.commander) updateHUD();
+        }
+      }
+    }
+
+    // 全方位小黑洞
+    const N = 42;
+    for (let i = 0; i < N; i++) {
+      const y = 1 - (i / (N - 1)) * 2;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const theta = i * 2.399963;
+      const dir = new THREE.Vector3(Math.cos(theta) * r, y, Math.sin(theta) * r);
+      const g = makeBlackHole();
+      g.scale.setScalar(0.5);
+      g.position.copy(pos);
+      scene.add(g);
+      pBullets.push({
+        group: g, vel: dir.multiplyScalar(235), life: 1.45, prev: g.position.clone(),
+        small: true, radius: 0.85, damage: 55
+      });
+    }
+  }
+
+  // ---------- M 求救信号 / 支援舰队 ----------
+  function callSupport() {
+    if (state !== STATE.PLAY || !player.alive || supportState) return;
+    supportState = "calling";
+    supportT = 1.15;
+    assistKills = 0;
+    const fwd = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
+    spawnExplosion(player.pos.clone().addScaledVector(fwd, 8), 1.1, false);
+    banner("求救信号已发出，支援舰队正在赶来！", 2400);
+  }
+
+  function makeMedicCross(group) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const a = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.18, 0.08), mat);
+    a.position.set(0, 0.92, 0.2); group.add(a);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.72, 0.08), mat);
+    b.position.set(0, 0.92, 0.2); group.add(b);
+  }
+
+  function spawnSupportFleet() {
+    const slots = [
+      new THREE.Vector3(-9, 1.4, 8),
+      new THREE.Vector3(9, 1.4, 8),
+      new THREE.Vector3(-6.5, -2.4, 11),
+      new THREE.Vector3(6.5, -2.4, 11)
+    ];
+    slots.forEach(function (slot, i) {
+      const g = buildFighter(1.25, 0x2f80ed, 0x72e8ff);
+      scene.add(g);
+      allies.push({ group: g, type: "fight", slot: slot, t: -i * 0.12, fireT: 0.8 + i * 0.18, gone: false });
+    });
+    const medic = buildFighter(1.25, 0x2fc878, 0x9dffc8);
+    makeMedicCross(medic);
+    scene.add(medic);
+    allies.push({ group: medic, type: "medic", slot: new THREE.Vector3(0, 3.2, 10), t: 0, healed: false, gone: false });
+    supportState = "active";
+    supportT = 0;
+    banner("4架战斗飞船和1架医疗飞船到达！", 2400);
+  }
+
+  function removeAlly(a) {
+    scene.remove(a.group);
+  }
+
+  function clearAllies() {
+    allies.forEach(removeAlly);
+    allies = [];
+    supportState = "";
+    supportT = 0;
+    assistKills = 0;
+  }
+
+  function updateSupport(dt) {
+    if (supportState === "calling") {
+      supportT -= dt;
+      if (supportT <= 0) spawnSupportFleet();
+      return;
+    }
+    if (supportState !== "active" && supportState !== "retiring") return;
+
+    const fwd = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
+    const right = new THREE.Vector3(1, 0, 0).applyEuler(camera.rotation);
+    const back = fwd.clone().negate();
+    const up = new THREE.Vector3(0, 1, 0);
+
+    if (supportState === "retiring") {
+      supportT -= dt;
+      allies.forEach(function (a) {
+        a.group.position.addScaledVector(fwd, 170 * dt);
+        a.group.position.y += 24 * dt;
+        a.group.lookAt(a.group.position.clone().addScaledVector(fwd, 10));
+        const fl = a.group.userData.flame;
+        if (fl) fl.scale.z = 1.4 + Math.sin(performance.now() * 0.03) * 0.25;
+      });
+      if (supportT <= 0) {
+        allies.forEach(removeAlly);
+        allies = [];
+        supportState = "";
+      }
+      return;
+    }
+
+    for (let i = allies.length - 1; i >= 0; i--) {
+      const a = allies[i];
+      a.t += dt;
+      const target = player.pos.clone()
+        .addScaledVector(right, a.slot.x)
+        .addScaledVector(up, a.slot.y)
+        .addScaledVector(back, a.slot.z);
+      if (a.t < 1.0) {
+        const start = player.pos.clone().addScaledVector(back, 70)
+          .addScaledVector(right, a.slot.x * 2.2);
+        const k = 1 - Math.exp(-3.2 * dt);
+        a.group.position.lerpVectors(start, target, Math.min(1, a.t));
+      } else {
+        a.group.position.lerp(target, 1 - Math.exp(-4.5 * dt));
+      }
+      a.group.lookAt(player.pos.clone().addScaledVector(fwd, 120));
+      const fl = a.group.userData.flame;
+      if (fl) fl.scale.z = 0.9 + Math.sin(playT * 22 + i) * 0.18;
+
+      if (a.type === "medic") {
+        if (a.t > 1.35 && !a.healed) {
+          a.healed = true;
+          player.hp = player.maxHp;
+          updateHUD();
+          spawnExplosion(player.pos.clone(), 1.8, false);
+          banner("医疗飞船已把战机修好，随即撤离！", 2200);
+          a.gone = true;
+        }
+      } else {
+        a.fireT -= dt;
+        if (a.fireT <= 0 && a.t > 1.0) {
+          let targetEnemy = null, bestD = 430;
+          enemies.forEach(function (e) {
+            const d = e.group.position.distanceTo(a.group.position);
+            if (d < bestD) { bestD = d; targetEnemy = e; }
+          });
+          if (targetEnemy) {
+            a.fireT = 0.42 + Math.random() * 0.22;
+            const dir = targetEnemy.group.position.clone().sub(a.group.position).normalize();
+            const g = makeAllyBolt();
+            g.position.copy(a.group.position).addScaledVector(dir, 2.4);
+            scene.add(g);
+            pBullets.push({
+              group: g, vel: dir.multiplyScalar(220), life: 2.1,
+              prev: g.position.clone(), ally: true, damage: 16, radius: 0.7
+            });
+          }
+        }
+      }
+
+      if (a.gone) {
+        removeAlly(a);
+        allies.splice(i, 1);
+      }
+    }
+  }
+
+  function noteAllyKill() {
+    assistKills++;
+    if (assistKills >= ALLY_QUOTA && supportState === "active") {
+      supportState = "retiring";
+      supportT = 1.4;
+      banner("支援舰队已击落20架敌机，返航！", 2400);
+    }
+  }
+
+  function resetStreaks() {
+    for (let i = 0; i < STREAK_N; i++) {
+      streakCenter[i*3] = (Math.random() - 0.5) * 140;
+      streakCenter[i*3+1] = (Math.random() - 0.5) * 90;
+      streakCenter[i*3+2] = -180 + Math.random() * 220;
+    }
+    speedStreaks.geometry.attributes.position.needsUpdate = true;
+  }
+
+  function updateSpeedStreaks(dt, forwardActive) {
+    if (!forwardActive || state !== STATE.PLAY || !player.alive) {
+      speedStreaks.visible = false;
+      return;
+    }
+
+    speedStreaks.visible = true;
+    const vz = Math.max(0, player.vel.dot(_fwd));
+    const len = 2.5 + vz * 0.11;
+    const pos = speedStreaks.geometry.attributes.position.array;
+
+    for (let i = 0; i < STREAK_N; i++) {
+      const c = i * 3;
+      streakCenter[c+2] += vz * dt;
+      if (streakCenter[c+2] > 45) {
+        streakCenter[c] = (Math.random() - 0.5) * 140;
+        streakCenter[c+1] = (Math.random() - 0.5) * 90;
+        streakCenter[c+2] = -190;
+      }
+
+      const x = streakCenter[c];
+      const y = streakCenter[c+1];
+      const z = streakCenter[c+2];
+      const p = i * 6;
+      pos[p] = x;       pos[p+1] = y;       pos[p+2] = z - len;
+      pos[p+3] = x;     pos[p+4] = y;       pos[p+5] = z;
+    }
+    speedStreaks.geometry.attributes.position.needsUpdate = true;
+  }
+
+  function setDashArrow(arrow, active, pulse) {
+    arrow.userData.mat.color.copy(active ? arrowOnColor : arrowOffColor);
+    const s = active ? 1.08 + Math.sin(pulse * 10) * 0.05 : 1;
+    arrow.scale.setScalar(s);
+  }
+
+  function updateDashArrows(mf, ms) {
+    if (!dashOpen) return;
+    const t = playT;
+    setDashArrow(moveArrows.forward, mf > 0, t);
+    setDashArrow(moveArrows.back, mf < 0, t);
+    setDashArrow(moveArrows.left, ms < 0, t);
+    setDashArrow(moveArrows.right, ms > 0, t);
+  }
+
+  // ---------- Z 驾驶舱方向仪表 ----------
+  function toggleView() {
+    if (state !== STATE.PLAY || !player.alive) return;
+    dashOpen = !dashOpen;
+    dash.visible = dashOpen;
+    banner(dashOpen ? "驾驶舱方向仪表" : "战斗视角", 1000);
+  }
+
+  // ---------- B 训练场 ----------
+  function toggleTraining() {
+    if (state !== STATE.PLAY) return;
+    training = !training;
+    clearAllEnemies();
+    eBullets.forEach(function (b) { scene.remove(b.group); });
+    eBullets = [];
+    bossWrap.classList.remove("show");
+    if (training) {
+      commander = null;
+      modeTag.classList.add("show");
+      wavePanel.classList.remove("show");
+      banner("训练场：它们不会开火，随便打！按 B 返回", 2600);
+      dummyT = 0;
+      for (let i = 0; i < 5; i++) spawnEnemy(false, true);
+    } else {
+      modeTag.classList.remove("show");
+      wavePanel.classList.add("show");
+      banner("返回战场", 1600);
+      spawnT = 0.8;
+    }
+    updateHUD();
+  }
+
+  // ---------- 隐藏闪光补给星 ----------
+  const starGlowTex = glowTexture("rgba(255,230,140,0.95)", "rgba(255,190,60,0)");
+  function spawnSupplyStar() {
+    const g = new THREE.Group();
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(2.4, 0),
+      new THREE.MeshBasicMaterial({ color: 0xfff2a8 }));
+    g.add(core);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.12, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffd76a }));
+    g.add(ring);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: starGlowTex, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    glow.scale.set(16, 16, 1);
+    g.add(glow);
+    const light = new THREE.PointLight(0xffcf6a, 2.2, 160);
+    g.add(light);
+
+    const dir = new THREE.Vector3(Math.random() - 0.5, (Math.random() - 0.5) * 0.6,
+      Math.random() - 0.5).normalize();
+    g.position.copy(player.pos).addScaledVector(dir, 300 + Math.random() * 160);
+    g.position.y = THREE.MathUtils.clamp(g.position.y, -120, 120);
+    scene.add(g);
+    supplyStar = { group: g, ring: ring, t: Math.random() * 6 };
+  }
+  function collectSupplyStar() {
+    const pos = supplyStar.group.position.clone();
+    scene.remove(supplyStar.group);
+    disposeDynamicGroup(supplyStar.group);
+    supplyStar = null;
+    starTimer = 26 + Math.random() * 22;
+
+    spawnExplosion(pos, 2.4, true);
+    shield = 150;
+    powered = true;
+    rare += 99;
+    supplyPanelT = 3.4;
+    supplyPanel.classList.add("show");
+    shieldBubble.visible = true;
+    updateHUD();
+  }
+
+  const ENEMY_VIEW_CONFIG = {
+    normal: { scale: 1.25, color: 0xd04038, glow: 0xff8a3c, barWidth: 1.8 },
+    commander: { scale: 2.3, color: 0x8a1f3d, glow: 0xff3d8a, barWidth: 3.4 },
+    dummy: { scale: 1.25, color: 0x3f9fd8, glow: 0x7fe6ff, barWidth: 1.8 }
+  };
+
+  function createEnemyView(kind) {
+    const cfg = ENEMY_VIEW_CONFIG[kind];
+    const group = buildFighter(cfg.scale, cfg.color, cfg.glow);
+    const bar = makeHPBar(cfg.barWidth);
+    group.visible = false;
+    bar.sp.visible = false;
+    return { group: group, bar: bar };
+  }
+
+  function acquireEnemyView(kind) {
+    const view = enemyViewPools[kind].pop() || createEnemyView(kind);
+    view.group.visible = true;
+    view.bar.sp.visible = true;
+    scene.add(view.group);
+    scene.add(view.bar.sp);
+    return view;
+  }
+
+  function releaseEnemyView(e) {
+    if (!e || e.viewReleased) return;
+    e.viewReleased = true;
+    scene.remove(e.group);
+    scene.remove(e.bar.sp);
+    e.group.visible = false;
+    e.bar.sp.visible = false;
+    enemyViewPools[e.kind].push({ group: e.group, bar: e.bar });
+  }
+
+  function spawnEnemy(isCommander, isDummy) {
+    const commander = !!isCommander;
+    const dummy = !!isDummy;
+    const kind = commander ? "commander" : (dummy ? "dummy" : "normal");
+    const cfg = ENEMY_VIEW_CONFIG[kind];
+    const scale = cfg.scale;
+    const hp = dummy
+      ? 200
+      : (commander ? 600 : Math.round(130 + Math.random() * 130 + Math.min(220, kills * 0.12)));
+    const view = acquireEnemyView(kind);
+    const group = view.group;
+    const bar = view.bar;
+
+    // 优先刷在玩家前方的扇形区域，方便第一时间看到敌人
+    const fwd = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
+    const rightV = new THREE.Vector3(1, 0, 0).applyEuler(camera.rotation);
+    const dir = fwd.clone()
+      .addScaledVector(rightV, (Math.random() - 0.5) * 1.7)
+      .addScaledVector(new THREE.Vector3(0, 1, 0), (Math.random() - 0.5) * 0.7)
+      .normalize();
+    const spawnDist = commander ? 300 : 170 + Math.random() * 90;
+    const pos = player.pos.clone().addScaledVector(dir, spawnDist);
+    pos.y = Math.max(-90, Math.min(90, pos.y));
+    group.position.copy(pos);
+    group.rotation.set(0, 0, 0);
+    group.scale.setScalar(scale);
+    if (group.userData.flame) group.userData.flame.scale.set(1, 1, 1);
+
+    bar.draw(1, hp + "", dummy ? "#6ad0ff" : (commander ? "#ff3d6e" : "#ff6a5a"));
+
+    const e = {
+      kind: kind,
+      group: group, bar: bar, hp: hp, maxHp: hp,
+      scale: scale, commander: commander, dummy: dummy,
+      vel: new THREE.Vector3(),
+      strafeDir: Math.random() < 0.5 ? -1 : 1,
+      strafeT: 2 + Math.random()*2,
+      fireT: 1 + Math.random()*1.5,
+      burst: 0, burstT: 0, ramCd: 0,
+      lastBarHp: -1, viewReleased: false
+    };
+    enemies.push(e);
+    if (commander) {
+      bossWrap.classList.add("show");
+      bossName.textContent = "敌方指挥官　600 / 600";
+      bossFill.style.width = "100%";
+    }
+    return e;
+  }
+
+  function firePlayerBullet() {
+    sfxShoot();
+    const dir0 = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
+    const right0 = new THREE.Vector3(1, 0, 0).applyEuler(camera.rotation);
+    // 补给强化后三连发
+    const offsets = powered ? [-0.95, 0, 0.95] : [0];
+    offsets.forEach(function (ox) {
+      const dir = dir0.clone();
+      const g = makeBlackHole();
+      g.position.copy(camera.position)
+        .addScaledVector(dir, 2.2)
+        .addScaledVector(right0, ox);
+      scene.add(g);
+      pBullets.push({ group: g, vel: dir.multiplyScalar(280), life: 2.4, prev: g.position.clone() });
+    });
+  }
+
+  function fireEnemyBullet(e) {
+    const dir = player.pos.clone().sub(e.group.position).normalize();
+    dir.x += (Math.random()-0.5) * 0.08;
+    dir.y += (Math.random()-0.5) * 0.08;
+    dir.normalize();
+    const g = makeEnemyBolt();
+    g.position.copy(e.group.position).addScaledVector(dir, e.scale * 2);
+    scene.add(g);
+    const bulletSpeed = e.commander ? 95 : Math.min(104, 78 + kills * 0.015);
+    eBullets.push({ group: g, vel: dir.multiplyScalar(bulletSpeed),
+      life: 4.5, prev: g.position.clone(), dmg: e.commander ? 11 : 8 });
+  }
+
+  function damagePlayer(d) {
+    if (!player.alive || state !== STATE.PLAY) return;
+    let rest = d;
+    if (shield > 0) {
+      const absorbed = Math.min(shield, rest);
+      shield -= absorbed;
+      rest -= absorbed;
+      shieldBubble.visible = shield > 0;
+    }
+    if (rest > 0) player.hp = Math.max(0, player.hp - rest);
+    dmgFlash = 0.85;
+    shake = Math.min(1.2, shake + 0.5);
+    sfxBoom(false);
+    updateHUD();
+    if (player.hp <= 0) gameOver(false);
+  }
+
+  function killEnemy(index, source) {
+    const e = enemies[index];
+    spawnExplosion(e.group.position.clone(), e.commander ? 3.2 : 1.5, true);
+    if (!e.dummy) {
+      const marker = makeDeathMarker(e.group.position.clone());
+      deathMarkers.push(marker);
+      if (deathMarkers.length > 40) {
+        const old = deathMarkers.shift();
+        scene.remove(old.group);
+        disposeDynamicGroup(old.group);
+      }
+    }
+    releaseEnemyView(e);
+    if (e.dummy) {
+      // 训练场假人不计战绩
+    } else {
+      kills++;
+      waveActive = Math.max(0, waveActive - 1);
+      if (e.commander) {
+        score += 1000;
+        bossWrap.classList.remove("show");
+        commander = null;
+        banner("敌方指挥官被击落！", 2200);
+      } else {
+        score += 100;
+        if (kills >= nextCommanderKills && kills < FLEET_TOTAL) {
+          commanderPending = true;
+          nextCommanderKills += 150;
+        }
+      }
+    }
+    if (source === "ally" && !e.dummy) noteAllyKill();
+    enemies.splice(index, 1);
+    updateHUD();
+  }
+
+  function gameOver(win) {
+    if (state === STATE.OVER) return;
+    setState(STATE.OVER);
+    overT = 0;
+    winFlag = win;
+    abilityEl.classList.remove("show");
+    speedStreaks.visible = false;
+    if (!win) {
+      player.alive = false;
+      spawnExplosion(player.pos.clone(), 2.6, true);
+      cockpit.visible = false;
+      heroJet.visible = false;
+      if (document.pointerLockElement) document.exitPointerLock();
+    } else {
+      if (document.pointerLockElement) document.exitPointerLock();
+    }
+    lockHintEl.classList.remove("show");
+  }
+
+  function updateHUD() {
+    hpFill.style.width = (player.hp / player.maxHp * 100) + "%";
+    hpText.textContent = player.hp + " / " + player.maxHp;
+    hpFill.classList.toggle("low", player.hp <= 30);
+    killText.textContent = kills;
+    scoreText.textContent = score;
+    rareText.textContent = rare;
+    if (shield > 0) {
+      shieldWrap.classList.add("show");
+      shieldFill.style.width = Math.min(100, shield / 150 * 100) + "%";
+      shieldText.textContent = Math.ceil(shield);
+    } else {
+      shieldWrap.classList.remove("show");
+    }
+    if (commander) {
+      const r = Math.max(0, commander.hp / commander.maxHp);
+      bossFill.style.width = (r * 100) + "%";
+      bossName.textContent = "敌方指挥官　" + Math.max(0, Math.ceil(commander.hp)) + " / 600";
+    }
+  }
+
+  const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _up = new THREE.Vector3(0,1,0);
+  const _viewOffset = new THREE.Vector3();
+  function updatePlay(dt) {
+    playT += dt;
+
+    // ---- 转向：方向键 ----
+    const turnRate = 1.7;
+    if (keys["ArrowLeft"]) yaw += turnRate * dt;
+    if (keys["ArrowRight"]) yaw -= turnRate * dt;
+    if (keys["ArrowUp"]) pitch += turnRate * dt;
+    if (keys["ArrowDown"]) pitch -= turnRate * dt;
+    pitch = Math.max(-1.45, Math.min(1.45, pitch));
+
+    rollVis = 0;
+    camera.rotation.set(pitch, yaw, rollVis);
+
+    // ---- 移动 ----
+    _fwd.set(0, 0, -1).applyEuler(camera.rotation);
+    _right.set(1, 0, 0).applyEuler(camera.rotation);
+    let mf = 0, ms = 0, mu = 0;
+    if (keys["KeyW"]) mf += 1;
+    if (keys["KeyS"]) mf -= 1;
+    if (keys["KeyD"]) ms += 1;
+    if (keys["KeyA"]) ms -= 1;
+    if (keys["Space"]) mu += 1;
+    if (keys["KeyK"]) mu -= 1;
+
+    const speed = 90;
+    const desired = new THREE.Vector3();
+    desired.addScaledVector(_fwd, mf * speed);
+    desired.addScaledVector(_right, ms * speed * 0.75);
+    desired.addScaledVector(_up, mu * speed * 0.65);
+    player.vel.lerp(desired, 1 - Math.exp(-6 * dt));
+    player.pos.addScaledVector(player.vel, dt);
+
+    bigCd = Math.max(0, bigCd - dt);
+
+    // 10000 × 10000 战场边界
+    player.pos.x = THREE.MathUtils.clamp(player.pos.x, -WORLD_HALF, WORLD_HALF);
+    player.pos.z = THREE.MathUtils.clamp(player.pos.z, -WORLD_HALF, WORLD_HALF);
+    player.pos.y = THREE.MathUtils.clamp(player.pos.y, -600, 600);
+    if (Math.abs(player.pos.x) >= WORLD_HALF || Math.abs(player.pos.z) >= WORLD_HALF) {
+      player.vel.multiplyScalar(0.35);
+    }
+    updateWorldChunks();
+
+    shake = Math.max(0, shake - dt * 1.8);
+    updateSpeedStreaks(dt, mf > 0);
+    updateDashArrows(mf, ms);
+
+    // 空战使用最初的机头驾驶舱视角；Z 只控制方向仪表
+    heroJet.visible = false;
+    camera.position.copy(player.pos);
+    if (shake > 0) {
+      camera.position.x += (Math.random()-0.5) * shake * 1.4;
+      camera.position.y += (Math.random()-0.5) * shake * 1.4;
+      camera.position.z += (Math.random()-0.5) * shake * 1.4;
+    }
+
+    // 技能状态
+    let abilityText = bigCd > 0 ? "L 巨型黑洞冷却 " + bigCd.toFixed(1) + "s" : "L 巨型黑洞就绪";
+    if (supportState === "calling") abilityText += "　·　求救信号发送中";
+    else if (supportState === "active") abilityText += "　·　支援舰队 " + assistKills + "/20";
+    else if (supportState === "retiring") abilityText += "　·　支援舰队返航中";
+    else abilityText += "　·　M 呼叫支援";
+    abilityEl.textContent = abilityText;
+    abilityEl.classList.add("show");
+
+    // ---- 开火 ----
+    player.fireCd -= dt;
+    if ((keys["KeyV"] || keys["KeyU"]) && player.fireCd <= 0) {
+      player.fireCd = 0.16;
+      firePlayerBullet();
+    }
+
+    // ---- 波次 / 训练场 ----
+    if (training) {
+      dummyT -= dt;
+      if (dummyT <= 0 && enemies.length < 5) {
+        dummyT = 1.4;
+        spawnEnemy(false, true);
+      }
+    } else {
+      updateWave(dt);
+      if (waveState === "fight" && fleetSpawned < FLEET_TOTAL) {
+        spawnT -= dt;
+        const aliveReal = enemies.filter(function (e) { return !e.dummy; }).length;
+        const spawnedInWave = fleetSpawned - waveStartSpawned;
+        const remainingToSpawn = Math.max(0, waveTotal - spawnedInWave);
+        const maxAlive = 100;
+        if (spawnT <= 0 && remainingToSpawn > 0 && aliveReal < maxAlive) {
+          let batch = Math.min(10, remainingToSpawn, maxAlive - aliveReal);
+          if (commanderPending && !commander) {
+            commander = spawnEnemy(true);
+            commanderPending = false;
+            fleetSpawned++;
+            batch--;
+            banner("警告：敌方指挥官出现！", 2600);
+          }
+          for (let i = 0; i < batch; i++) {
+            spawnEnemy(false);
+            fleetSpawned++;
+          }
+          spawnT = 1.0;
+        }
+      }
+
+      // 1666 架全部击落才获胜
+      if (kills >= FLEET_TOTAL && player.alive) gameOver(true);
+    }
+
+    // ---- 死亡点标记与宝箱 ----
+    for (let i = deathMarkers.length - 1; i >= 0; i--) {
+      const m = deathMarkers[i];
+      m.t += dt;
+      m.ring.rotation.z += dt * 0.9;
+      const s = 1 + Math.sin(m.t * 3.2) * 0.12;
+      m.group.scale.setScalar(s);
+    }
+    for (let i = chests.length - 1; i >= 0; i--) {
+      const c = chests[i];
+      c.t += dt;
+      c.group.rotation.y += dt * 0.55;
+      c.group.position.y += Math.sin(c.t * 2.4) * dt * 0.35;
+      if (player.pos.distanceTo(c.group.position) < 8.5) openChest(i);
+    }
+    for (let i = hiddenPlanets.length - 1; i >= 0; i--) {
+      const p = hiddenPlanets[i];
+      p.t += dt;
+      p.sphere.rotation.y += dt * 0.25;
+      p.ring.rotation.z += dt * 0.55;
+      const s = 1 + Math.sin(p.t * 2.1) * 0.05;
+      p.group.scale.setScalar(s);
+      if (player.pos.distanceTo(p.group.position) < 120) {
+        banner("隐藏星球补给区：小行星带里有宝箱！", 2400);
+        scene.remove(p.group);
+        disposeDynamicGroup(p.group);
+        hiddenPlanets.splice(i, 1);
+      }
+    }
+    asteroidBelts.forEach(function (g) { g.rotation.y += dt * 0.035; });
+
+    // ---- 隐藏补给星：静止、随机位置、碰运气 ----
+    if (!supplyStar) {
+      starTimer -= dt;
+      if (starTimer <= 0) spawnSupplyStar();
+    } else {
+      const st = supplyStar;
+      st.t += dt;
+      st.group.rotation.y += dt * 1.4;
+      st.ring.rotation.z += dt * 2.2;
+      const s = 1 + Math.sin(st.t * 4) * 0.18;
+      st.group.scale.setScalar(s);
+      if (player.pos.distanceTo(st.group.position) < 11) collectSupplyStar();
+    }
+    if (supplyPanelT > 0) {
+      supplyPanelT -= dt;
+      if (supplyPanelT <= 0) supplyPanel.classList.remove("show");
+    }
+    if (shield > 0) {
+      shieldBubble.visible = true;
+      shieldBubble.rotation.y += dt * 0.8;
+      shieldBubble.material.opacity = 0.08 + Math.sin(playT * 5) * 0.03;
+    }
+
+    updateSupport(dt);
+
+    // ---- 玩家 / 友军 / 黑洞子弹 ----
+    for (let i = pBullets.length - 1; i >= 0; i--) {
+      const b = pBullets[i];
+      b.prev.copy(b.group.position);
+      b.group.position.addScaledVector(b.vel, dt);
+      b.group.rotation.z += dt * (b.big ? 3.2 : 10);
+      if (b.group.children[1]) b.group.children[1].rotation.x += dt * 7;
+      b.life -= dt;
+
+      let consumed = b.life <= 0;
+      let splitNow = false;
+
+      if (b.big) {
+        b.fuse -= dt;
+        const pulse = 4.6 + Math.sin(playT * 14) * 0.45;
+        b.group.scale.setScalar(pulse);
+
+        // 0.5 秒后自动分裂
+        if (b.fuse <= 0) {
+          splitNow = true;
+          consumed = true;
+        }
+
+        // 被敌方子弹击中也会提前爆炸
+        if (!consumed) {
+          for (let k = eBullets.length - 1; k >= 0; k--) {
+            if (eBullets[k].group.position.distanceTo(b.group.position) < 4.8) {
+              scene.remove(eBullets[k].group);
+              eBullets.splice(k, 1);
+              splitNow = true;
+              consumed = true;
+              break;
+            }
+          }
+        }
+      }
+
+      // 自己的普通子弹也可以提前引爆巨型黑洞
+      if (!consumed && !b.big) {
+        for (let q = 0; q < pBullets.length; q++) {
+          const big = pBullets[q];
+          if (big.big && big !== b && b.group.position.distanceTo(big.group.position) < 4.8) {
+            big.fuse = 0;
+            consumed = true;
+            break;
+          }
+        }
+      }
+
+      if (!consumed) {
+        for (let j = enemies.length - 1; j >= 0; j--) {
+          const e = enemies[j];
+          const hitR = (b.radius || 0.5) + 1.9 * e.scale;
+          if (segHit(b.prev, b.group.position, e.group.position, hitR)) {
+            if (b.big) {
+              // 巨型黑洞撞到敌机：直接秒杀并分裂
+              killEnemy(j, "hole");
+              splitNow = true;
+              consumed = true;
+            } else {
+              const dmg = b.damage || 20;
+              e.hp -= dmg;
+              showHit();
+              spawnExplosion(b.group.position.clone(), b.small ? 0.55 : 0.35, false);
+              if (e.hp <= 0) {
+                killEnemy(j, b.ally ? "ally" : "player");
+              } else {
+                e.bar.draw(e.hp / e.maxHp, String(Math.ceil(e.hp)),
+                  e.commander ? "#ff3d6e" : "#ff6a5a");
+                if (e.commander) updateHUD();
+              }
+              consumed = true;
+            }
+            break;
+          }
+        }
+      }
+
+      if (splitNow) splitBigHole(b.group.position.clone());
+      if (consumed) {
+        scene.remove(b.group);
+        pBullets.splice(i, 1);
+      }
+    }
+
+    // ---- 敌机 AI ----
+    const aiToP = new THREE.Vector3();
+    const aiDirP = new THREE.Vector3();
+    const aiRight = new THREE.Vector3();
+    const aiDesired = new THREE.Vector3();
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      const g = e.group;
+      const toP = aiToP.subVectors(player.pos, g.position);
+      const dist = toP.length();
+      const dirP = aiDirP.copy(toP).normalize();
+
+      if (e.ramCd > 0) e.ramCd -= dt;
+      e.strafeT -= dt;
+      if (e.strafeT <= 0) {
+        e.strafeT = 2 + Math.random() * 2.5;
+        e.strafeDir *= -1;
+      }
+
+      const right = aiRight.set(1, 0, 0).applyQuaternion(g.quaternion);
+      const desired = aiDesired.set(0, 0, 0);
+      if (dist > 170) desired.add(dirP);
+      else if (dist < 75) desired.addScaledVector(dirP, -1);
+      else {
+        desired.addScaledVector(right, e.strafeDir);
+        desired.addScaledVector(dirP, 0.25);
+      }
+      desired.y += THREE.MathUtils.clamp((player.pos.y - g.position.y) * 0.02, -0.6, 0.6);
+      const aiSpeed = e.dummy ? 10 : (e.commander ? 20 : 30);
+      desired.normalize().multiplyScalar(aiSpeed);
+      e.vel.lerp(desired, 1 - Math.exp(-2.2 * dt));
+      g.position.addScaledVector(e.vel, dt);
+      g.lookAt(player.pos);
+
+      // 尾焰抖动
+      const fl = g.userData.flame;
+      if (fl) fl.scale.z = 1 + Math.sin(playT * 26 + i) * 0.2;
+
+      // 血条
+      e.bar.sp.position.copy(g.position);
+      e.bar.sp.position.y += e.scale * 2.4 + 0.8;
+      if (e.lastBarHp !== Math.ceil(e.hp)) {
+        e.lastBarHp = Math.ceil(e.hp);
+        if (!e.commander) {
+          e.bar.draw(e.hp / e.maxHp, String(Math.ceil(e.hp)), "#ff6a5a");
+        }
+      }
+
+      // 开火（训练场假人不开火）
+      if (!e.dummy) {
+        e.fireT -= dt;
+        if (e.commander) {
+          if (e.burst > 0) {
+            e.burstT -= dt;
+            if (e.burstT <= 0) {
+              fireEnemyBullet(e);
+              e.burst--;
+              e.burstT = 0.18;
+            }
+          } else if (e.fireT <= 0 && dist < 420) {
+            e.burst = 3; e.burstT = 0;
+            e.fireT = 2.6;
+          }
+        } else if (e.fireT <= 0 && dist < 360) {
+          const fasterFire = Math.min(0.65, kills * 0.0004);
+          e.fireT = Math.max(0.62, 1.25 - fasterFire) + Math.random() * 1.1;
+          fireEnemyBullet(e);
+        }
+      }
+
+      // 撞击：速度越快伤害越高；冲刺时直接撞碎且自己不掉血
+      if (dist < 2.0 * e.scale + 1.8 && e.ramCd <= 0) {
+        const relSpeed = player.vel.clone().sub(e.vel).length();
+        const ramDmg = Math.max(1, Math.round(relSpeed * 0.5));
+        e.hp -= ramDmg;
+        e.ramCd = 0.6;
+        showHit();
+        // 双方弹开，避免连续黏在一起
+        g.position.addScaledVector(dirP, -4);
+        e.vel.addScaledVector(dirP, -45);
+        player.vel.addScaledVector(dirP, 18);
+        if (!training) damagePlayer(6);
+        if (e.hp <= 0) {
+          spawnExplosion(g.position.clone(), 1.5, true);
+          killEnemy(i);
+          continue;
+        } else {
+          e.bar.draw(e.hp / e.maxHp, String(Math.ceil(e.hp)),
+            e.dummy ? "#6ad0ff" : (e.commander ? "#ff3d6e" : "#ff6a5a"));
+          if (e.commander) updateHUD();
+        }
+      }
+    }
+
+    // ---- 敌方子弹 ----
+    for (let i = eBullets.length - 1; i >= 0; i--) {
+      const b = eBullets[i];
+      b.prev.copy(b.group.position);
+      b.group.position.addScaledVector(b.vel, dt);
+      b.life -= dt;
+      let dead = b.life <= 0;
+      if (!dead && segHit(b.prev, b.group.position, player.pos, 2.4)) {
+        damagePlayer(b.dmg);
+        dead = true;
+      }
+      if (dead) {
+        scene.remove(b.group);
+        eBullets.splice(i, 1);
+      }
+    }
+
+    // 受击红屏
+    dmgFlash = Math.max(0, dmgFlash - dt * 1.6);
+    damageEl.style.opacity = (dmgFlash * 0.8).toString();
+
+    if (hitT > 0) {
+      hitT -= dt;
+      if (hitT <= 0) hitmarkerEl.classList.remove("show");
+    }
+  }
+
+  function updateOver(dt) {
+    overT += dt;
+    // 敌机继续缓慢飞行
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      e.group.position.addScaledVector(e.vel, dt * 0.4);
+      e.bar.sp.position.copy(e.group.position);
+      e.bar.sp.position.y += e.scale * 2.4 + 0.8;
+    }
+    dmgFlash = Math.max(0, dmgFlash - dt * 1.2);
+    damageEl.style.opacity = (dmgFlash * 0.8).toString();
+
+    if (overT > 1.5 && !endScreen.classList.contains("show")) {
+      endTitle.textContent = winFlag ? "胜利！1666架敌机已被全部消灭" : "战机被击落";
+      endTitle.className = winFlag ? "win" : "lose";
+      endStats.innerHTML = "击落进度：<b>" + kills + " / 1666</b><br>得分：<b>" + score + "</b>";
+      endScreen.classList.add("show");
+    }
+  }
+
+  function restartGame() {
+    // 清空战斗对象
+    clearAllEnemies();
+    pBullets.forEach(function (b) { scene.remove(b.group); });
+    eBullets.forEach(function (b) { scene.remove(b.group); });
+    pBullets = []; eBullets = [];
+    clearAllies();
+
+    if (supplyStar) {
+      scene.remove(supplyStar.group);
+      disposeDynamicGroup(supplyStar.group);
+      supplyStar = null;
+    }
+    starTimer = 14; supplyPanelT = 0;
+    clearChestsAndMarkers();
+    clearWorldChunks();
+    waveNumber = 0; waveState = "fight"; waveTimer = 0; waveActive = 0; waveTotal = 0; waveStartSpawned = 0;
+    wavePanel.classList.remove("show");
+
+    player.pos.set(0, 0, 0);
+    player.vel.set(0, 0, 0);
+    player.hp = 100; player.maxHp = 100; player.alive = true; player.fireCd = 0;
+    yaw = 0; pitch = 0; rollVis = 0;
+    kills = 0; score = 0; playT = 0; spawnT = 1.2;
+    fleetSpawned = 0; commanderPending = false; nextCommanderKills = 6;
+    commander = null;
+    overT = -1; winFlag = false; shake = 0; dmgFlash = 0;
+    shield = 0; rare = 0; powered = false;
+    bigCd = 0; assistKills = 0; supportState = ""; supportT = 0;
+    training = false; dummyT = 0;
+
+    bossWrap.classList.remove("show");
+    modeTag.classList.remove("show");
+    abilityEl.classList.remove("show");
+    supplyPanel.classList.remove("show");
+    shieldBubble.visible = false;
+    endScreen.classList.remove("show");
+    damageEl.style.opacity = "0";
+    pilot.visible = false;
+    dashOpen = false;
+    dash.visible = false;
+    cockpit.visible = true;
+    heroJet.visible = false;
+    heroJet.position.set(0, 0, 0);
+    heroJet.rotation.set(0, 0, 0);
+    camera.fov = 70;
+    camera.updateProjectionMatrix();
+    updateHUD();
+    setState(STATE.PLAY);
+    updateLockHint();
+    startWave();
+    banner("重新出击！", 1800);
+    if (canvas.requestPointerLock) {
+      try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(function(){}); } catch (e) {}
+    }
+  }
+
+  function setState(s) {
+    state = s;
+    stateT = 0;
+  }
+
+  // ============================================================
+  // 主循环
+  // ============================================================
+  const clock = new THREE.Clock();
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, clock.getDelta());
+    stateT += dt;
+
+    if (state === STATE.CINE) updateCine(dt);
+    else if (state === STATE.BOARD) updateBoarding(dt);
+    else if (state === STATE.TAKEOFF) updateTakeoff(dt);
+    else if (state === STATE.CARD) updateCard(dt);
+    else if (state === STATE.PLAY) updatePlay(dt);
+    else if (state === STATE.OVER) updateOver(dt);
+
+    // 星空缓慢旋转
+    stars.pts.rotation.y += dt * 0.005;
+
+    updateEffects(dt);
+    renderer.render(scene, camera);
+  }
+
+  // 加载 1 秒后进入开场
+  setTimeout(function () {
+    const loading = document.getElementById("loading");
+    loading.style.transition = "opacity .5s";
+    loading.style.opacity = "0";
+    setTimeout(function () { loading.style.display = "none"; }, 550);
+    setState(STATE.CINE);
+  }, 1100);
+
+  animate();
+})();
+</script>
+</body>
+</html>
