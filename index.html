@@ -274,7 +274,7 @@
     <div class="sp-items">🛡 能量护盾 +150<br>🔫 三连黑洞炮<br>💎 稀有水晶 ×99</div>
   </div>
   <div id="lockHint">点一下画面锁定鼠标，滑动即可转向<br>（鼠标失灵时：按住左键拖动，或用方向键）</div>
-  <div id="hint">Z 方向仪表 · W/S 前后 · A/D 左右 · 空格上升 · K 下降 · 方向键/鼠标转向 · V/U 黑洞弹 · L 巨型黑洞 · M 呼叫支援 · B 训练场</div>
+  <div id="hint">Z 方向仪表 · W/S 前后 · A/D 左右 · 空格上升 · K 下降 · 方向键/鼠标转向 · V/U 黑洞弹 · L 巨型黑洞 · M 呼叫支援 · B 训练场 · N 配音</div>
 </div>
 
 <div id="damage"></div>
@@ -356,6 +356,7 @@ if (!window.THREE) {
         compressor.connect(actx.destination);
       }
       if (actx.state === "suspended") actx.resume();
+      initVoice();
     } catch (e) {}
   }
   window.addEventListener("pointerdown", ensureAudio);
@@ -477,6 +478,92 @@ if (!window.THREE) {
   function sfxVictory() {
     sfxSequence([523, 659, 784, 1046, 1318], 0.1, { type: "triangle", dur: 0.26, vol: 0.05 });
   }
+
+  // ---------- 中文语音播报（浏览器内置合成，无外部音频文件） ----------
+  const voiceSynth = ("speechSynthesis" in window) ? window.speechSynthesis : null;
+  let voiceChinese = null;
+  const voiceLastAt = {};
+  let voiceEnabled = true;
+  try {
+    voiceEnabled = localStorage.getItem("spaceFighterVoice") !== "off";
+  } catch (e) {}
+
+  function initVoice() {
+    if (!voiceSynth) return;
+    const pickVoice = function () {
+      const voices = voiceSynth.getVoices ? voiceSynth.getVoices() : [];
+      voiceChinese =
+        voices.find(function (v) {
+          return /zh[-_]CN/i.test(v.lang) &&
+            /xiaoxiao|yunxi|yunyang|xiaoyi|huihui|yaoyao|kangkang/i.test(v.name);
+        }) ||
+        voices.find(function (v) { return /zh[-_]CN/i.test(v.lang); }) ||
+        voices.find(function (v) { return /^zh/i.test(v.lang); }) ||
+        null;
+    };
+    pickVoice();
+    if (voiceSynth.addEventListener) {
+      voiceSynth.addEventListener("voiceschanged", pickVoice);
+    } else if ("onvoiceschanged" in voiceSynth) {
+      voiceSynth.onvoiceschanged = pickVoice;
+    }
+  }
+
+  function speakVoice(key, text, opts) {
+    if (!voiceEnabled || !voiceSynth || !text) return;
+    opts = opts || {};
+    const now = performance.now();
+    const gap = opts.gap == null ? 2600 : opts.gap;
+    if (!opts.force && voiceLastAt[key] && now - voiceLastAt[key] < gap) return;
+    voiceLastAt[key] = now;
+
+    try {
+      if (opts.priority) voiceSynth.cancel();
+      if (!opts.priority && voiceSynth.pending && voiceSynth.pending >= 3) return;
+
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "zh-CN";
+      if (voiceChinese) utter.voice = voiceChinese;
+      utter.rate = opts.rate || 1.08;
+      utter.pitch = opts.pitch || 1.08;
+      utter.volume = opts.volume == null ? 0.95 : opts.volume;
+
+      let restored = false;
+      const duckMusic = function () {
+        if (masterGain && actx) {
+          masterGain.gain.setTargetAtTime(0.3, actx.currentTime, 0.04);
+        }
+      };
+      const restoreMusic = function () {
+        if (restored) return;
+        restored = true;
+        if (masterGain && actx) {
+          masterGain.gain.setTargetAtTime(0.52, actx.currentTime + 0.1, 0.08);
+        }
+      };
+      utter.onstart = duckMusic;
+      utter.onend = restoreMusic;
+      utter.onerror = restoreMusic;
+      voiceSynth.speak(utter);
+    } catch (e) {}
+  }
+
+  function toggleVoice() {
+    voiceEnabled = !voiceEnabled;
+    try {
+      localStorage.setItem("spaceFighterVoice", voiceEnabled ? "on" : "off");
+    } catch (e) {}
+    if (!voiceEnabled) {
+      if (voiceSynth) voiceSynth.cancel();
+      if (state === STATE.PLAY) banner("配音已关闭，按 N 重新开启", 1400);
+    } else {
+      initVoice();
+      speakVoice("voiceToggle", "配音已开启", { force: true, gap: 0, pitch: 1.15 });
+      if (state === STATE.PLAY) banner("配音已开启（N 关闭）", 1400);
+    }
+  }
+
+  initVoice();
 
   // ============================================================
   // 星空 / 星云 / 行星
@@ -957,6 +1044,7 @@ if (!window.THREE) {
     if (e.code === "KeyM" && state === STATE.PLAY && !e.repeat) callSupport();
     if (e.code === "KeyB" && state === STATE.PLAY && !e.repeat) toggleTraining();
     if (e.code === "KeyZ" && state === STATE.PLAY && !e.repeat) toggleView();
+    if (e.code === "KeyN" && !e.repeat) toggleVoice();
     if (e.code === "KeyR" && (state === STATE.OVER)) restartGame();
     if (!e.repeat && (e.code === "Space" || e.code === "Enter") &&
         (state === STATE.CINE || state === STATE.BOARD || state === STATE.TAKEOFF || state === STATE.CARD)) {
@@ -1472,6 +1560,7 @@ if (!window.THREE) {
     waveHint.textContent = waveBriefing();
     banner("第 " + waveNumber + " 波来袭：" + waveActive + " 架敌机！", 2600);
     sfxWaveStart();
+    speakVoice("waveStart", "第" + waveNumber + "波，敌机来袭！", { pitch: 1.05, rate: 1.06 });
   }
 
   function enterIntermission() {
@@ -1485,6 +1574,7 @@ if (!window.THREE) {
     if (Math.random() < 0.65) spawnHiddenPlanet();
     banner("一分钟休整：去死亡区和小行星带找宝箱！", 2800);
     sfxWaveClear();
+    speakVoice("waveClear", "本波敌机已清空，抓紧寻找补给！", { pitch: 1.12, rate: 1.08 });
   }
 
   function updateWave(dt) {
@@ -1669,20 +1759,24 @@ if (!window.THREE) {
     removeChest(index);
 
     const roll = Math.random();
+    let chestVoice = "获得补给！";
     if (roll < 0.38) {
       const gain = 10 + Math.floor(Math.random() * 11);
       player.maxHp += gain;
       player.hp = Math.min(player.maxHp, player.hp + gain);
       banner("超能量：耐久上限 +" + gain + "，血量恢复一格！", 2600);
+      chestVoice = "耐久上限提升！";
     } else if (roll < 0.72) {
       const gain = 20 + Math.floor(Math.random() * 21);
       shield += gain;
       shieldBubble.visible = true;
       banner("超能量：护盾 +" + gain + "！", 2600);
+      chestVoice = "护盾增强！";
     } else if (roll < 0.86) {
       const delta = Math.random() < 0.5 ? -15 : 15;
       waveTimer = THREE.MathUtils.clamp(waveTimer + delta, 5, 120);
       banner(delta > 0 ? "奇怪增益：休整时间 +15 秒！" : "奇怪增益：休整时间 -15 秒！", 2600);
+      chestVoice = delta > 0 ? "休整时间延长！" : "休整时间缩短！";
     } else {
       const buffs = [
         "黑洞炮射速提升！",
@@ -1693,8 +1787,10 @@ if (!window.THREE) {
       rare += 25;
       powered = true;
       banner(buffs[Math.floor(Math.random() * buffs.length)], 2600);
+      chestVoice = "获得稀有晶体和强化！";
     }
     sfxChest();
+    speakVoice("chest", chestVoice, { pitch: 1.18, rate: 1.12, gap: 1200 });
     updateHUD();
   }
 
@@ -1843,6 +1939,7 @@ if (!window.THREE) {
     });
     banner("巨型黑洞！", 1200);
     sfxSkill();
+    speakVoice("bigHole", "巨型黑洞，释放！", { priority: true, pitch: 0.82, rate: 1.02, gap: 1800 });
   }
 
   function splitBigHole(pos) {
@@ -1892,6 +1989,7 @@ if (!window.THREE) {
     spawnExplosion(player.pos.clone().addScaledVector(fwd, 8), 1.1, false);
     banner("求救信号已发出，支援舰队正在赶来！", 2400);
     sfxSupport();
+    speakVoice("supportCall", "求救信号已发出，支援舰队正在赶来！", { pitch: 1.05, rate: 1.05 });
   }
 
   function makeMedicCross(group) {
@@ -1922,6 +2020,7 @@ if (!window.THREE) {
     supportT = 0;
     banner("4架战斗飞船和1架医疗飞船到达！", 2400);
     sfxPickup();
+    speakVoice("supportArrive", "支援舰队到达，医疗船已就位！", { pitch: 1.12, rate: 1.08 });
   }
 
   function removeAlly(a) {
@@ -2133,6 +2232,11 @@ if (!window.THREE) {
       spawnT = 0.8;
     }
     sfxToggle();
+    speakVoice(
+      training ? "trainingOn" : "trainingOff",
+      training ? "训练场开启，假人不会开火。" : "返回战场！",
+      { force: true, priority: true, pitch: training ? 1.12 : 1.02, rate: 1.08 }
+    );
     updateHUD();
   }
 
@@ -2175,6 +2279,7 @@ if (!window.THREE) {
     supplyPanel.classList.add("show");
     shieldBubble.visible = true;
     sfxPickup();
+    speakVoice("supplyStar", "超级补给已接收！", { pitch: 1.2, rate: 1.1, gap: 5000 });
     updateHUD();
   }
 
@@ -2344,7 +2449,11 @@ if (!window.THREE) {
     shake = Math.min(1.2, shake + 0.5);
     sfxHurt();
     updateHUD();
-    if (player.hp <= 0) gameOver(false);
+    if (player.hp <= 0) {
+      gameOver(false);
+    } else if (player.hp <= 30) {
+      speakVoice("lowHp", "警告，战机耐久不足！", { priority: true, gap: 9000, pitch: 0.82, rate: 1.02 });
+    }
   }
 
   function killEnemy(index, source) {
@@ -2371,6 +2480,7 @@ if (!window.THREE) {
         bossWrap.classList.remove("show");
         commander = null;
         banner("敌方指挥官被击落！", 2200);
+        speakVoice("bossKill", "敌方指挥官已被击落！", { priority: true, pitch: 1.1, rate: 1.05 });
       } else {
         score += e.kind === "heavy" ? 260 : e.kind === "dart" ? 120 : 100;
         if (kills >= nextCommanderKills && kills < FLEET_TOTAL) {
@@ -2400,7 +2510,13 @@ if (!window.THREE) {
     } else {
       if (document.pointerLockElement) document.exitPointerLock();
     }
-    if (win) sfxVictory(); else sfxGameOver();
+    if (win) {
+      sfxVictory();
+      speakVoice("victory", "任务完成，敌方舰队已被全部击溃！", { priority: true, pitch: 1.16, rate: 1.04, gap: 0 });
+    } else {
+      sfxGameOver();
+      speakVoice("defeat", "战机被击毁，任务失败。按 R 重新开始。", { priority: true, pitch: 0.78, rate: 0.98, gap: 0 });
+    }
     lockHintEl.classList.remove("show");
   }
 
@@ -2524,6 +2640,7 @@ if (!window.THREE) {
             batch--;
             banner("警告：敌方指挥官出现！", 2600);
             sfxBossWarn();
+            speakVoice("bossWarn", "警告，敌方指挥官出现！", { priority: true, pitch: 0.78, rate: 0.98 });
           }
           for (let i = 0; i < batch; i++) {
             spawnEnemy(false, false, pickEnemyType());
