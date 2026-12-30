@@ -174,6 +174,26 @@
     background:rgba(6,18,34,.42); padding:7px 18px; border-radius:18px; }
   #abilityTimer.show { display:block; }
 
+  #clonePrompt { position:absolute; left:50%; top:52%; transform:translate(-50%,-50%);
+    display:none; z-index:26; min-width:310px; max-width:82vw; text-align:center;
+    padding:22px 30px; border-radius:18px; color:#fff6d8;
+    background:rgba(42,18,8,.82); border:2px solid rgba(255,205,92,.85);
+    box-shadow:0 0 55px rgba(255,170,60,.42); }
+  #clonePrompt.show { display:block; animation:clonePulse 1.1s ease-in-out infinite alternate; }
+  #clonePrompt .cp-title { font-size:28px; font-weight:900; letter-spacing:3px; margin-bottom:10px; }
+  #clonePrompt .cp-text { font-size:15px; line-height:1.7; color:#ffe7ad; }
+  #clonePrompt .cp-key { display:inline-block; min-width:38px; margin:0 5px; padding:3px 12px;
+    border-radius:9px; background:linear-gradient(#ffe58a,#ffb84d); color:#2a1604;
+    font-size:22px; font-weight:900; box-shadow:0 3px 0 #9a5a16; }
+  @keyframes clonePulse { from { transform:translate(-50%,-50%) scale(1); } to { transform:translate(-50%,-50%) scale(1.035); } }
+
+  #cloneProtect { position:absolute; left:24px; top:92px;
+    display:none; z-index:21; font-size:15px; font-weight:900; letter-spacing:.5px;
+    color:#ffe89a; background:rgba(42,30,6,.68); border:1px solid rgba(255,220,120,.62);
+    padding:8px 20px; border-radius:999px; white-space:nowrap;
+    text-shadow:0 0 14px rgba(255,210,90,.8); }
+  #cloneProtect.show { display:block; }
+
   #wavePanel { position:absolute; left:50%; top:154px; transform:translateX(-50%);
     display:none; min-width:330px; text-align:center; padding:10px 22px; border-radius:16px;
     background:rgba(12,18,38,.62); border:1px solid rgba(130,170,255,.35);
@@ -256,6 +276,11 @@
   </div>
   <div id="modeTag">训练场 · 敌机不会开火 · 再按 B 返回战场</div>
   <div id="abilityTimer"></div>
+  <div id="cloneProtect"></div>
+  <div id="clonePrompt">
+    <div class="cp-title">最后分身可用</div>
+    <div class="cp-text">第 <span id="cloneDownWave">1</span> 波战机解体<br>按 <span class="cp-key">O</span> 瞬间满血回归，并获得 60 秒保护</div>
+  </div>
   <div id="wavePanel">
     <div id="waveTitle">第 1 波</div>
     <div id="waveTimer">60.0s</div>
@@ -274,7 +299,7 @@
     <div class="sp-items">🛡 能量护盾 +150<br>🔫 三连黑洞炮<br>💎 稀有水晶 ×99</div>
   </div>
   <div id="lockHint">点一下画面锁定鼠标，滑动即可转向<br>（鼠标失灵时：按住左键拖动，或用方向键）</div>
-  <div id="hint">Z 方向仪表 · W/S 前后 · A/D 左右 · 空格上升 · K 下降 · 方向键/鼠标转向 · V/U 黑洞弹 · L 巨型黑洞 · M 呼叫支援 · B 训练场 · N 配音</div>
+  <div id="hint">Z 方向仪表 · W/S 前后 · A/D 左右 · 空格上升 · K 下降 · 方向键/鼠标转向 · V/U 黑洞弹 · L 巨型黑洞 · M 呼叫支援 · B 训练场 · O 最后分身 · N 配音</div>
 </div>
 
 <div id="damage"></div>
@@ -1043,6 +1068,7 @@ if (!window.THREE) {
     if (e.code === "KeyL" && state === STATE.PLAY && !e.repeat) fireBigHole();
     if (e.code === "KeyM" && state === STATE.PLAY && !e.repeat) callSupport();
     if (e.code === "KeyB" && state === STATE.PLAY && !e.repeat) toggleTraining();
+    if (e.code === "KeyO" && state === STATE.PLAY && !e.repeat) tryEmergencyClone();
     if (e.code === "KeyZ" && state === STATE.PLAY && !e.repeat) toggleView();
     if (e.code === "KeyN" && !e.repeat) toggleVoice();
     if (e.code === "KeyR" && (state === STATE.OVER)) restartGame();
@@ -1125,6 +1151,9 @@ if (!window.THREE) {
   const rareText = document.getElementById("rareText");
   const modeTag = document.getElementById("modeTag");
   const abilityEl = document.getElementById("abilityTimer");
+  const clonePromptEl = document.getElementById("clonePrompt");
+  const cloneDownWaveEl = document.getElementById("cloneDownWave");
+  const cloneProtectEl = document.getElementById("cloneProtect");
   const supplyPanel = document.getElementById("supplyPanel");
 
   let subTimer = null;
@@ -1487,6 +1516,8 @@ if (!window.THREE) {
   let fleetSpawned = 0, commanderPending = false, nextCommanderKills = 6;
   let commander = null;
   let overT = -1, winFlag = false, shake = 0, dmgFlash = 0;
+  let cloneAvailable = true, cloneUsed = false, awaitClone = false, reviveProtection = 0;
+  let cloneProtectShownSecond = -1;
   let waveNumber = 0, waveState = "fight", waveTimer = 0, waveActive = 0, waveTotal = 0, waveStartSpawned = 0;
   let chests = [], deathMarkers = [], worldChunks = new Map(), asteroidGroup = null;
   let hiddenPlanets = [], asteroidBelts = [];
@@ -1909,6 +1940,7 @@ if (!window.THREE) {
     abilityEl.classList.remove("show");
     supplyPanel.classList.remove("show");
     shieldBubble.visible = false;
+    resetCloneState();
     speedStreaks.visible = false;
     resetStreaks();
     clearChestsAndMarkers();
@@ -2435,8 +2467,77 @@ if (!window.THREE) {
     sfxEnemyShoot();
   }
 
+  function updateCloneUI() {
+    if (awaitClone) {
+      cloneDownWaveEl.textContent = String(Math.max(1, waveNumber));
+      clonePromptEl.classList.add("show");
+      lockHintEl.classList.remove("show");
+    } else {
+      clonePromptEl.classList.remove("show");
+    }
+
+    const seconds = Math.ceil(reviveProtection);
+    if (reviveProtection > 0) {
+      cloneProtectEl.classList.add("show");
+      if (seconds !== cloneProtectShownSecond) {
+        cloneProtectEl.textContent = "最后分身保护 " + seconds + "s";
+        cloneProtectShownSecond = seconds;
+      }
+    } else {
+      cloneProtectEl.classList.remove("show");
+      cloneProtectShownSecond = -1;
+    }
+  }
+
+  function resetCloneState() {
+    cloneAvailable = true;
+    cloneUsed = false;
+    awaitClone = false;
+    reviveProtection = 0;
+    cloneProtectShownSecond = -1;
+    clonePromptEl.classList.remove("show");
+    cloneProtectEl.classList.remove("show");
+    shieldBubble.material.color.setHex(0x55c8ff);
+  }
+
+  function tryEmergencyClone() {
+    if (state !== STATE.PLAY || !player.alive) return;
+
+    if (awaitClone && cloneAvailable && !cloneUsed) {
+      awaitClone = false;
+      cloneAvailable = false;
+      cloneUsed = true;
+      reviveProtection = 60;
+      player.hp = player.maxHp;
+      dmgFlash = 0;
+      shake = 0;
+
+      eBullets.forEach(function (b) { scene.remove(b.group); });
+      eBullets = [];
+      spawnExplosion(player.pos.clone(), 2.8, true);
+      shieldBubble.visible = true;
+      shieldBubble.material.color.setHex(0xffd76a);
+      banner("最后分身启动！60 秒保护", 2800);
+      sfxWaveClear();
+      speakVoice("cloneRevive", "最后分身启动，六十秒保护！", {
+        force: true, priority: true, pitch: 1.12, rate: 1.05, gap: 0
+      });
+      updateHUD();
+      updateCloneUI();
+      updateLockHint();
+      return;
+    }
+
+    if (cloneUsed) {
+      speakVoice("cloneUsed", "最后分身已经用过了。", { gap: 5000, pitch: 0.95 });
+    } else if (!awaitClone) {
+      speakVoice("cloneLocked", "最后分身只能在血量耗尽时启动。", { gap: 5000, pitch: 1.0 });
+    }
+  }
+
   function damagePlayer(d) {
     if (!player.alive || state !== STATE.PLAY) return;
+    if (reviveProtection > 0 || awaitClone) return;
     let rest = d;
     if (shield > 0) {
       const absorbed = Math.min(shield, rest);
@@ -2450,7 +2551,18 @@ if (!window.THREE) {
     sfxHurt();
     updateHUD();
     if (player.hp <= 0) {
-      gameOver(false);
+      player.hp = 0;
+      if (!cloneUsed && cloneAvailable) {
+        awaitClone = true;
+        shake = Math.min(1.4, shake + 0.7);
+        spawnExplosion(player.pos.clone(), 1.8, true);
+        speakVoice("cloneDown", "战机解体！按 O 启动最后分身！", {
+          force: true, priority: true, pitch: 0.82, rate: 1.02, gap: 0
+        });
+        updateCloneUI();
+      } else {
+        gameOver(false);
+      }
     } else if (player.hp <= 30) {
       speakVoice("lowHp", "警告，战机耐久不足！", { priority: true, gap: 9000, pitch: 0.82, rate: 1.02 });
     }
@@ -2500,6 +2612,8 @@ if (!window.THREE) {
     overT = 0;
     winFlag = win;
     abilityEl.classList.remove("show");
+    clonePromptEl.classList.remove("show");
+    cloneProtectEl.classList.remove("show");
     speedStreaks.visible = false;
     if (!win) {
       player.alive = false;
@@ -2702,10 +2816,23 @@ if (!window.THREE) {
       supplyPanelT -= dt;
       if (supplyPanelT <= 0) supplyPanel.classList.remove("show");
     }
-    if (shield > 0) {
+    if (reviveProtection > 0) {
+      reviveProtection = Math.max(0, reviveProtection - dt);
+      updateCloneUI();
+    }
+    if (shield > 0 || reviveProtection > 0) {
       shieldBubble.visible = true;
       shieldBubble.rotation.y += dt * 0.8;
-      shieldBubble.material.opacity = 0.08 + Math.sin(playT * 5) * 0.03;
+      if (reviveProtection > 0) {
+        shieldBubble.material.color.setHex(0xffd76a);
+        shieldBubble.material.opacity = 0.16 + Math.sin(playT * 7) * 0.05;
+      } else {
+        shieldBubble.material.color.setHex(0x55c8ff);
+        shieldBubble.material.opacity = 0.08 + Math.sin(playT * 5) * 0.03;
+      }
+    } else {
+      shieldBubble.visible = false;
+      shieldBubble.material.color.setHex(0x55c8ff);
     }
 
     updateSupport(dt);
@@ -2977,6 +3104,7 @@ if (!window.THREE) {
     shield = 0; rare = 0; powered = false;
     bigCd = 0; assistKills = 0; supportState = ""; supportT = 0;
     training = false; dummyT = 0;
+    resetCloneState();
 
     bossWrap.classList.remove("show");
     modeTag.classList.remove("show");
